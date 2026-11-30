@@ -1,5 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
-import { generateTts, type AudioResult } from '../api/client';
+import { generateTts } from '../api/client';
 import { DEFAULT_LIMITS, type TaskInfo } from '../api/types';
 import { AudioPlayer } from '../components/AudioPlayer';
 import { ErrorBox } from '../components/ErrorBox';
@@ -7,6 +6,7 @@ import { SaveAsSample } from '../components/SaveAsSample';
 import type { SamplesState } from '../lib/samples';
 import { DEFAULT_SEED, parseSeed, randomSeed } from '../lib/seed';
 import { useStoredString } from '../lib/storage';
+import { useTaskRunner } from '../lib/useTaskRunner';
 import { charCount, textProblem } from '../lib/text';
 import type { HealthState } from '../lib/useHealth';
 
@@ -24,18 +24,13 @@ function progressLabel(task: TaskInfo | null): string {
 }
 
 export function TtsTab({ health, samples }: Props) {
-  const [text, setText] = useState('');
+  const ready = health.kind === 'ready';
+  const [text, setText] = useStoredString('khmervox.tts.text', '');
   const [description, setDescription] = useStoredString('khmervox.tts.description', '');
   const [seedRaw, setSeedRaw] = useStoredString('khmervox.tts.seed', String(DEFAULT_SEED));
-  const [busy, setBusy] = useState(false);
-  const [task, setTask] = useState<TaskInfo | null>(null);
-  const [error, setError] = useState<unknown>(null);
-  const [result, setResult] = useState<AudioResult | null>(null);
-  const abortRef = useRef<AbortController | null>(null);
+  const runner = useTaskRunner('khmervox.tts.last', ready);
+  const { busy, task, error, result } = runner;
 
-  useEffect(() => () => abortRef.current?.abort(), []);
-
-  const ready = health.kind === 'ready';
   const limits = 'health' in health ? health.health.limits : DEFAULT_LIMITS;
   const count = charCount(text);
   const problem = textProblem(text, limits.max_text_chars);
@@ -46,20 +41,14 @@ export function TtsTab({ health, samples }: Props) {
 
   const generate = async () => {
     if (!canGenerate) return;
-    const ctrl = new AbortController();
-    abortRef.current = ctrl;
-    setBusy(true);
-    setTask(null);
-    setError(null);
-    try {
-      setResult(
-        await generateTts({ text, description, seed }, { signal: ctrl.signal, onUpdate: setTask }),
-      );
-    } catch (err) {
-      if (!(err instanceof DOMException && err.name === 'AbortError')) setError(err);
-    } finally {
-      setBusy(false);
-    }
+    await runner.run(text, (opts) => generateTts({ text, description, seed }, opts));
+  };
+
+  const clear = () => {
+    runner.clear();
+    setText('');
+    setDescription('');
+    setSeedRaw(String(DEFAULT_SEED));
   };
 
   return (
@@ -150,6 +139,14 @@ export function TtsTab({ health, samples }: Props) {
           )}
         </button>
         {!ready && <span className="muted">Waiting for the backend to be ready…</span>}
+        <button
+          type="button"
+          className="btn btn--ghost btn--sm actions__end"
+          onClick={clear}
+          title="Clear the text, voice settings and last clip (in this browser)"
+        >
+          Clear
+        </button>
       </div>
 
       <ErrorBox error={error} />

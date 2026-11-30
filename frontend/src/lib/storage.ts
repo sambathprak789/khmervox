@@ -24,3 +24,27 @@ export function useStoredString(key: string, initial: string): [string, (v: stri
   useEffect(() => saveStored(key, value), [key, value]);
   return [value, setValue];
 }
+
+/** JSON value remembered by the browser; falls back to ``initial`` when missing or broken. */
+export function useStoredJson<T>(key: string, initial: T): [T, (v: T) => void] {
+  const [value, setValue] = useState<T>(() => {
+    const raw = loadStored(key);
+    if (raw === null) return initial;
+    try {
+      return JSON.parse(raw) as T;
+    } catch {
+      return initial;
+    }
+  });
+  useEffect(() => saveStored(key, value === null ? null : JSON.stringify(value)), [key, value]);
+  return [value, setValue];
+}
+
+/** Remove every remembered value whose key starts with ``prefix`` (the tabs' Clear buttons). */
+export function clearStored(prefix: string): void {
+  try {
+    for (const k of Object.keys(localStorage)) if (k.startsWith(prefix)) localStorage.removeItem(k);
+  } catch {
+    // nothing stored
+  }
+}

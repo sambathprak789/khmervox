@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import example from '../../../examples/batch.example.jsonc?raw';
 import { zipUrl } from '../api/client';
 import { DEFAULT_LIMITS } from '../api/types';
@@ -16,6 +16,7 @@ import { fromBatch, fromJob } from '../lib/table';
 import { useUnsavedFiles } from '../lib/unsaved';
 import { useJob } from '../lib/useJob';
 import type { SamplesState } from '../lib/samples';
+import { clearStored, loadStored, saveStored, useStoredString } from '../lib/storage';
 import type { HealthState } from '../lib/useHealth';
 
 interface Props {
@@ -24,6 +25,13 @@ interface Props {
 }
 
 const SHOW_MAX = 200; // problems listed before "… and N more"
+
+const KEY_PREFIX = 'khmervox.batch.';
+const KEY_JSON = `${KEY_PREFIX}json`;
+const KEY_VALIDATED = `${KEY_PREFIX}validated`;
+const KEY_VIEW = `${KEY_PREFIX}view`;
+/** localStorage holds about 5 MB per site; larger JSON is not kept across reloads. */
+const REMEMBER_MAX_BYTES = 1024 * 1024;
 
 function ProblemList({ kind, items }: { kind: 'error' | 'warning'; items: string[] }) {
   const [all, setAll] = useState(false);
@@ -51,11 +59,15 @@ function ProblemList({ kind, items }: { kind: 'error' | 'warning'; items: string
 }
 
 export function BatchTab({ health, samples }: Props) {
-  const [text, setText] = useState('');
-  const [validated, setValidated] = useState<string | null>(null); // the text that was validated
+  // The JSON (up to REMEMBER_MAX_BYTES) and whether it was validated survive a reload.
+  const [text, setText] = useState(() => loadStored(KEY_JSON) ?? '');
+  const [validated, setValidated] = useState<string | null>(() =>
+    loadStored(KEY_VALIDATED) === '1' ? (loadStored(KEY_JSON) ?? null) : null,
+  ); // the text that was validated
   const [fileError, setFileError] = useState<string | null>(null);
   // Which one the table shows: the job, or a batch validated after it.
-  const [view, setView] = useState<'job' | 'validated'>('job');
+  const [viewRaw, setView] = useStoredString(KEY_VIEW, 'job');
+  const view: 'job' | 'validated' = viewRaw === 'validated' ? 'validated' : 'job';
   const [startWarnings, setStartWarnings] = useState<string[]>([]);
   const ready = health.kind === 'ready';
   const jobState = useJob(ready, () => void samples.refresh());
@@ -116,6 +128,41 @@ export function BatchTab({ health, samples }: Props) {
 
   const bytes = useMemo(() => new TextEncoder().encode(text).length, [text]);
   const tooBig = bytes > limits.max_json_mb * 1024 * 1024;
+  const remembered = bytes <= REMEMBER_MAX_BYTES;
+
+  // Remember the JSON in this browser: at once when small, debounced when large,
+  // and always when the page is closed or reloaded.
+  const persist = useRef<() => void>(() => undefined);
+  useEffect(() => {
+    persist.current = () => {
+      saveStored(KEY_JSON, text && remembered ? text : null);
+      saveStored(
+        KEY_VALIDATED,
+        remembered && validated !== null && validated === text ? '1' : null,
+      );
+    };
+    if (bytes < 100_000) {
+      persist.current();
+      return;
+    }
+    const t = window.setTimeout(() => persist.current(), 400);
+    return () => window.clearTimeout(t);
+  }, [text, validated, remembered, bytes]);
+  useEffect(() => {
+    const flush = () => persist.current();
+    window.addEventListener('pagehide', flush);
+    return () => window.removeEventListener('pagehide', flush);
+  }, []);
+
+  const clear = () => {
+    setText('');
+    setValidated(null);
+    setView('job');
+    setStartWarnings([]);
+    setFileError(null);
+    jobState.clearError();
+    clearStored(KEY_PREFIX);
+  };
 
   const loadFile = async (file: File | undefined) => {
     setFileError(null);
@@ -152,6 +199,7 @@ export function BatchTab({ health, samples }: Props) {
           <span className={`field__hint${tooBig ? ' field__hint--error' : ''}`}>
             {(bytes / 1024).toFixed(1)} KB of {limits.max_json_mb} MB
             {stale && ' · edited since the last check: press Validate'}
+            {!remembered && ' · too large to keep after a page reload (over 1 MB)'}
           </span>
         </label>
         <div className="actions">
@@ -183,6 +231,14 @@ export function BatchTab({ health, samples }: Props) {
             }}
           >
             Load example
+          </button>
+          <button
+            type="button"
+            className="btn btn--ghost btn--sm actions__end"
+            onClick={clear}
+            title="Clear the JSON in this browser (the job on Colab is not affected)"
+          >
+            Clear
           </button>
         </div>
         {fileError && <div className="alert alert--error">{fileError}</div>}
