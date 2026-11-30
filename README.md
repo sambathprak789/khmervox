@@ -2,7 +2,7 @@
 
 Khmer text-to-speech web app. A Google Colab notebook runs **VoxCPM2** on the GPU, serves a FastAPI backend **and** the React web app on one public link (Cloudflare Quick Tunnel).
 
-> Status: **Milestone 1 (foundation)**. The app opens, signs you in, and shows the backend health. Speech generation arrives in Milestone 2.
+> Status: **Milestone 2 (Text → Speech)**. Type text, generate a WAV with the model's default voice, play and download it. Voice cloning arrives in Milestone 3.
 
 ## Run on Colab
 
@@ -24,6 +24,12 @@ The link looks like `https://<random>.trycloudflare.com/?key=<key>`. Opening it 
 - Don't share the link or screenshots of it.
 - **Before sharing or saving the notebook, use *Edit → Clear all outputs*.** Colab saves cell outputs (including the link) in the `.ipynb` file.
 - 10 wrong keys within 10 minutes block that IP for 10 minutes.
+
+### Text → Speech
+
+Type text (max 1,000 characters), press **Generate** (or Ctrl+Enter), then play or **Download** the WAV (mono, 16-bit, 48 kHz). Every clip is also saved on Colab as `/content/outputs/_single/tts_<date>-<time>.wav`.
+
+The public tunnel ends any request after **100 seconds**. If a very long text takes longer than that, the app says so; use a shorter text.
 
 ### Files are temporary
 

@@ -13,7 +13,24 @@ export interface Health {
   gpu_memory_total_mb: number | null;
   disk_free_gb: number;
   sample_rate: number | null;
+  gpu_busy: boolean;
+  limits: Limits;
 }
+
+export interface Limits {
+  max_text_chars: number;
+  max_upload_mb: number;
+  max_json_mb: number;
+  max_scripts: number;
+}
+
+/** Defaults from the spec (5.4, 6.4), used until /health has answered. */
+export const DEFAULT_LIMITS: Limits = {
+  max_text_chars: 1000,
+  max_upload_mb: 20,
+  max_json_mb: 5,
+  max_scripts: 5000,
+};
 
 export type ScriptStatus = 'pending' | 'running' | 'done' | 'error';
 export type VoiceMode = 'clone' | 'clone_transcript' | 'design';

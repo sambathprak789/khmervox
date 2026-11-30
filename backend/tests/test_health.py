@@ -41,6 +41,9 @@ class BrokenEngine(TTSEngine):
     def _load(self) -> None:
         raise RuntimeError("CUDA not available")
 
+    def _generate(self, req):  # type: ignore[no-untyped-def]
+        raise AssertionError("not loaded")
+
 
 def test_health_reports_load_error(settings: Settings) -> None:
     engine = BrokenEngine("openbmb/VoxCPM2")

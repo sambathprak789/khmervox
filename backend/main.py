@@ -3,23 +3,26 @@
 from __future__ import annotations
 
 import logging
+import secrets
 import shutil
 import sys
 import threading
 import time
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 import uvicorn
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .auth import FailureLimiter, make_auth_middleware
 from .config import Settings
-from .tts_engine import TTSEngine, create_engine
+from .tts_engine import EngineNotReady, GenerateRequest, GenerationError, TTSEngine, create_engine, write_wav
 
 log = logging.getLogger("khmervox")
 
@@ -54,6 +57,59 @@ def disk_free_gb(path: Path) -> float:
     return round(shutil.disk_usage(probe).free / 1e9, 2)
 
 
+class ApiError(Exception):
+    """Raise from a route to return {"error", "details"} with a status code."""
+
+    def __init__(self, status: int, message: str, details: list[str] | None = None) -> None:
+        super().__init__(message)
+        self.status = status
+        self.message = message
+        self.details = details or []
+
+
+class TtsBody(BaseModel):
+    text: str
+
+
+def check_text(text: str, max_chars: int, field: str = "text") -> str:
+    """Spec 5.4 / 6.4: not empty after trim, at most max_chars characters."""
+    if not text.strip():
+        raise ApiError(422, f"{field} is empty")
+    if len(text) > max_chars:
+        raise ApiError(422, f"{field} is too long ({len(text)} characters, max {max_chars})")
+    return text.strip()
+
+
+def single_output_path(output_dir: Path, prefix: str) -> Path:
+    """/content/outputs/_single/<prefix>_<YYYYMMDD-HHMMSS>.wav, never overwriting (spec 4.5)."""
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    folder = output_dir / "_single"
+    path = folder / f"{prefix}_{stamp}.wav"
+    while path.exists():
+        path = folder / f"{prefix}_{stamp}-{secrets.token_hex(2)}.wav"
+    return path
+
+
+def wav_response(path: Path, duration: float) -> FileResponse:
+    return FileResponse(
+        path,
+        media_type="audio/wav",
+        filename=path.name,
+        headers={"X-Duration-Sec": str(duration), "Cache-Control": "no-store"},
+    )
+
+
+def run_generation(engine: TTSEngine, req: GenerateRequest, path: Path) -> float:
+    try:
+        audio = engine.generate(req, priority="interactive")
+    except EngineNotReady as exc:
+        raise ApiError(503, str(exc)) from exc
+    except GenerationError as exc:
+        raise ApiError(500, str(exc)) from exc
+    assert engine.sample_rate is not None
+    return write_wav(path, audio, engine.sample_rate)
+
+
 def create_app(settings: Settings, engine: TTSEngine) -> FastAPI:
     app = FastAPI(title="KhmerVox", docs_url=None, redoc_url=None, openapi_url=None)
     app.state.settings = settings
@@ -65,6 +121,10 @@ def create_app(settings: Settings, engine: TTSEngine) -> FastAPI:
     # No CORS middleware on purpose: frontend and API share one origin (spec 6.3).
     limiter = FailureLimiter(settings.auth_max_failures, settings.auth_window_sec, settings.auth_block_sec)
     app.middleware("http")(make_auth_middleware(settings.access_key, limiter, settings.cookie_secure))
+
+    @app.exception_handler(ApiError)
+    async def api_error(_: Request, exc: ApiError) -> JSONResponse:
+        return error_json(exc.status, exc.message, exc.details)
 
     @app.exception_handler(StarletteHTTPException)
     async def http_error(_: Request, exc: StarletteHTTPException) -> JSONResponse:
@@ -89,7 +149,26 @@ def create_app(settings: Settings, engine: TTSEngine) -> FastAPI:
     def health() -> dict[str, Any]:
         info = engine.info()
         status = info.pop("status")
-        return {"status": status, **info, "disk_free_gb": disk_free_gb(settings.output_dir)}
+        return {
+            "status": status,
+            **info,
+            "disk_free_gb": disk_free_gb(settings.output_dir),
+            "limits": {
+                "max_text_chars": settings.max_text_chars,
+                "max_upload_mb": settings.max_upload_mb,
+                "max_json_mb": settings.max_json_mb,
+                "max_scripts": settings.max_scripts,
+            },
+        }
+
+    @app.post("/tts")
+    def tts(body: TtsBody) -> FileResponse:
+        """Text -> WAV with the model's default voice (spec 2.3 B)."""
+        text = check_text(body.text, settings.max_text_chars)
+        path = single_output_path(settings.output_dir, "tts")
+        duration = run_generation(engine, GenerateRequest(text=text), path)
+        log.info("tts saved %s (%.2fs)", path.name, duration)
+        return wav_response(path, duration)
 
     _mount_frontend(app, settings.frontend_dist)
     return app
@@ -129,6 +208,8 @@ def build(settings: Settings | None = None) -> tuple[FastAPI, TTSEngine, Setting
     """Create settings, engine and app. The notebook calls this, then start_server()."""
     settings = settings or Settings.from_env()
     setup_logging(settings.log_file)
-    engine = create_engine(settings.engine, settings.model_id)
+    engine = create_engine(
+        settings.engine, settings.model_id, settings.cfg_value, settings.inference_timesteps
+    )
     app = create_app(settings, engine)
     return app, engine, settings
