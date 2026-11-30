@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import example from '../../../examples/batch.example.jsonc?raw';
+import { zipUrl } from '../api/client';
 import { DEFAULT_LIMITS } from '../api/types';
 import { ErrorBox } from '../components/ErrorBox';
 import { JobProgress } from '../components/JobProgress';
@@ -12,6 +13,7 @@ import {
   type ValidationResult,
 } from '../lib/batch';
 import { fromBatch, fromJob } from '../lib/table';
+import { useUnsavedFiles } from '../lib/unsaved';
 import { useJob } from '../lib/useJob';
 import type { SamplesState } from '../lib/samples';
 import type { HealthState } from '../lib/useHealth';
@@ -59,6 +61,7 @@ export function BatchTab({ health, samples }: Props) {
   const jobState = useJob(ready, () => void samples.refresh());
   const { job } = jobState;
   const jobActive = job !== null && job.status !== 'finished';
+  const { unsaved, markZipped } = useUnsavedFiles(job);
 
   const limits = 'health' in health ? health.health.limits : DEFAULT_LIMITS;
   const withAudio = useMemo(() => new Set(samples.samples.map((s) => s.id)), [samples.samples]);
@@ -232,6 +235,31 @@ export function BatchTab({ health, samples }: Props) {
         <ErrorBox error={jobState.error} />
         {startWarnings.length > 0 && <ProblemList kind="warning" items={startWarnings} />}
         {job && showJob && <JobProgress job={job} onCancel={() => void jobState.cancel()} />}
+        {job && showJob && (
+          <div className="actions zip-row">
+            {job.counts.done > 0 ? (
+              <a className="btn" href={zipUrl(job.job_id)} download onClick={markZipped}>
+                Download ZIP ({job.counts.done} file{job.counts.done === 1 ? '' : 's'})
+              </a>
+            ) : (
+              <button type="button" className="btn" disabled>
+                Download ZIP
+              </button>
+            )}
+            <span className="muted small">
+              Folders per speaker + manifest.json
+              {jobActive && job.counts.done > 0 && ' · has the files finished so far'}
+            </span>
+          </div>
+        )}
+        {unsaved && (
+          <div className="alert alert--warning" role="status">
+            <strong>Files are lost when Colab stops — download the ZIP.</strong>
+            {jobActive
+              ? ' You can download what is finished now, and again at the end.'
+              : ' Some finished files are not in a ZIP you downloaded yet.'}
+          </div>
+        )}
         {job && !showJob && (
           <p className="muted small">
             The last job ({job.job_id}, {job.status}) is hidden while you work on a new batch.{' '}
@@ -243,7 +271,11 @@ export function BatchTab({ health, samples }: Props) {
       </section>
 
       {showJob && job ? (
-        <ResultsTable speakers={fromJob(job)} onRegenerate={(o) => void jobState.regenerate(o)} />
+        <ResultsTable
+          speakers={fromJob(job)}
+          jobId={job.job_id}
+          onRegenerate={(o) => void jobState.regenerate(o)}
+        />
       ) : (
         result?.ok && result.speakers && <ResultsTable speakers={fromBatch(result.speakers)} />
       )}

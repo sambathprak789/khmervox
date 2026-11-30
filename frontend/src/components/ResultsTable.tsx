@@ -1,3 +1,4 @@
+import { fileUrl } from '../api/client';
 import type { ScriptStatus, VoiceMode } from '../api/types';
 import type { TableSpeaker } from '../lib/table';
 import { formatDuration } from '../lib/text';
@@ -19,12 +20,13 @@ export function StatusPill({ status }: { status: ScriptStatus }) {
 
 interface Props {
   speakers: TableSpeaker[];
-  /** Set when a job exists: rows can be generated again. */
+  /** Set when the table shows a job: rows can be played, downloaded and generated again. */
+  jobId?: string;
   onRegenerate?: (output: string) => void;
 }
 
-/** Results grouped by speaker (spec 2.3 D3, D6, D7). Players and downloads arrive in M6. */
-export function ResultsTable({ speakers, onRegenerate }: Props) {
+/** Results grouped by speaker (spec 2.3 D3, D6, D7): playable and downloadable once done. */
+export function ResultsTable({ speakers, jobId, onRegenerate }: Props) {
   return (
     <section className="card">
       <h2 className="card__title">Results</h2>
@@ -69,8 +71,21 @@ export function ResultsTable({ speakers, onRegenerate }: Props) {
                         {sc.mode && <div className="muted small">{MODE_LABEL[sc.mode]}</div>}
                         {sc.error && <div className="error-text small">{sc.error}</div>}
                       </td>
-                      <td className="muted nowrap">
-                        {sc.duration_sec !== null ? formatDuration(sc.duration_sec) : '—'}
+                      <td className="cell-audio">
+                        {jobId && sc.status === 'done' ? (
+                          <>
+                            <audio
+                              controls
+                              preload="none"
+                              src={fileUrl(jobId, sc.output, sc.attempts)}
+                            />
+                            {sc.duration_sec !== null && (
+                              <div className="muted small">{formatDuration(sc.duration_sec)}</div>
+                            )}
+                          </>
+                        ) : (
+                          <span className="muted">—</span>
+                        )}
                       </td>
                       <td className="cell-actions">
                         <button
@@ -88,14 +103,19 @@ export function ResultsTable({ speakers, onRegenerate }: Props) {
                         >
                           Generate
                         </button>
-                        <button
-                          type="button"
-                          className="btn btn--ghost btn--sm"
-                          disabled
-                          title="Milestone 6"
-                        >
-                          Download
-                        </button>
+                        {jobId && sc.status === 'done' ? (
+                          <a
+                            className="btn btn--ghost btn--sm"
+                            href={fileUrl(jobId, sc.output, sc.attempts)}
+                            download={sc.output}
+                          >
+                            Download
+                          </a>
+                        ) : (
+                          <button type="button" className="btn btn--ghost btn--sm" disabled>
+                            Download
+                          </button>
+                        )}
                       </td>
                     </tr>
                   );
