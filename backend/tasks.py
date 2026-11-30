@@ -28,6 +28,7 @@ class Task:
     task_id: str
     kind: str  # "tts" | "clone"
     path: Path
+    text: str = ""  # the text that was read (without any voice description), for "Save as sample"
     status: TaskStatus = "pending"
     error: str | None = None
     duration_sec: float | None = None
@@ -66,9 +67,10 @@ class TaskStore:
         kind: str,
         req: GenerateRequest,
         path: Path,
+        text: str = "",
         cleanup: Callable[[], None] | None = None,
     ) -> Task:
-        task = Task(task_id=secrets.token_hex(8), kind=kind, path=path)
+        task = Task(task_id=secrets.token_hex(8), kind=kind, path=path, text=text)
         with self._lock:
             self._tasks[task.task_id] = task
             self._prune()

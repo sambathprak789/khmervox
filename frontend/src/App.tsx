@@ -10,6 +10,7 @@ import {
   systemPrefersDark,
   type ThemeChoice,
 } from './lib/theme';
+import { useSamples } from './lib/samples';
 import { useHealth } from './lib/useHealth';
 import { BatchTab } from './tabs/BatchTab';
 import { CloneTab } from './tabs/CloneTab';
@@ -51,6 +52,7 @@ function useTheme(): [ThemeChoice, (c: ThemeChoice) => void] {
 export default function App() {
   const tab = useHashTab();
   const health = useHealth();
+  const samples = useSamples(health.kind === 'ready');
   const [themeChoice, setThemeChoice] = useTheme();
 
   return (
@@ -59,8 +61,8 @@ export default function App() {
       <main className="container">
         <Tabs active={tab} />
         <div role="tabpanel">
-          {tab === 'tts' && <TtsTab health={health} />}
-          {tab === 'clone' && <CloneTab />}
+          {tab === 'tts' && <TtsTab health={health} samples={samples} />}
+          {tab === 'clone' && <CloneTab health={health} samples={samples} />}
           {tab === 'batch' && <BatchTab />}
         </div>
       </main>

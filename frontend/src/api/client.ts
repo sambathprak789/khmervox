@@ -1,4 +1,4 @@
-import type { ErrorBody, Health, TaskInfo } from './types';
+import type { ErrorBody, Health, Sample, TaskInfo } from './types';
 
 /** An error returned by the backend (or a network failure, with status 0). */
 export class ApiError extends Error {
@@ -61,6 +61,10 @@ export interface AudioResult {
   blob: Blob;
   filename: string;
   durationSec: number | null;
+  /** Set for Text → Speech / Clone results, so the clip can be saved as a sample. */
+  taskId?: string;
+  /** The text that was read (pre-fills the transcript when saving as a sample). */
+  text?: string;
 }
 
 /** Read `filename="..."` (or RFC 5987 `filename*=UTF-8''...`) from a Content-Disposition header. */
@@ -127,7 +131,7 @@ export async function waitForTask(
     if (task.status === 'done') {
       const res = await apiFetch(`${base}/audio`, { signal: opts.signal });
       const result = await toAudioResult(res, task.filename);
-      return { ...result, durationSec: result.durationSec ?? task.duration_sec };
+      return { ...result, durationSec: result.durationSec ?? task.duration_sec, taskId };
     }
     if (task.status === 'error') throw new ApiError(500, task.error ?? 'Generation failed');
     await sleep(opts.intervalMs ?? TASK_POLL_MS, opts.signal);
@@ -149,5 +153,65 @@ export async function generateTts(
     }),
     signal: opts.signal,
   });
-  return waitForTask(task_id, opts);
+  return { ...(await waitForTask(task_id, opts)), text: input.text.trim() };
+}
+
+export interface CloneInput {
+  text: string;
+  /** Either an uploaded file… */
+  file?: File | null;
+  /** …or a saved sample id. */
+  sampleId?: string | null;
+  transcript?: string;
+}
+
+/** POST /tts/clone (multipart) → task_id, then poll (spec 2.3 C). */
+export async function generateClone(
+  input: CloneInput,
+  opts: { signal?: AbortSignal; onUpdate?: (t: TaskInfo) => void } = {},
+): Promise<AudioResult> {
+  const form = new FormData();
+  form.append('text', input.text);
+  if (input.file) form.append('sample_audio', input.file, input.file.name);
+  else if (input.sampleId) form.append('sample_id', input.sampleId);
+  const transcript = input.transcript?.trim();
+  if (transcript) form.append('sample_text', transcript);
+  const { task_id } = await apiJson<{ task_id: string }>('/tts/clone', {
+    method: 'POST',
+    body: form,
+    signal: opts.signal,
+  });
+  return { ...(await waitForTask(task_id, opts)), text: input.text.trim() };
+}
+
+// ----- samples -----
+
+export async function listSamples(): Promise<Sample[]> {
+  const body = await apiJson<{ samples: Sample[] }>('/samples', { cache: 'no-store' });
+  return body.samples;
+}
+
+export function sampleAudioUrl(id: string): string {
+  return `/samples/${encodeURIComponent(id)}/audio`;
+}
+
+export function uploadSample(id: string, file: File, transcript?: string): Promise<Sample> {
+  const form = new FormData();
+  form.append('id', id);
+  form.append('audio', file, file.name);
+  if (transcript?.trim()) form.append('transcript', transcript.trim());
+  return apiJson<Sample>('/samples', { method: 'POST', body: form });
+}
+
+/** "Save as sample": keep a generated clip as a reference voice. */
+export function saveSampleFromTask(
+  taskId: string,
+  id: string,
+  transcript: string,
+): Promise<Sample> {
+  return apiJson<Sample>('/samples/from-task', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ task_id: taskId, id, transcript }),
+  });
 }

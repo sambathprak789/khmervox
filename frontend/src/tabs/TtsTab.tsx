@@ -3,6 +3,8 @@ import { generateTts, type AudioResult } from '../api/client';
 import { DEFAULT_LIMITS, type TaskInfo } from '../api/types';
 import { AudioPlayer } from '../components/AudioPlayer';
 import { ErrorBox } from '../components/ErrorBox';
+import { SaveAsSample } from '../components/SaveAsSample';
+import type { SamplesState } from '../lib/samples';
 import { DEFAULT_SEED, parseSeed, randomSeed } from '../lib/seed';
 import { useStoredString } from '../lib/storage';
 import { charCount, textProblem } from '../lib/text';
@@ -10,6 +12,7 @@ import type { HealthState } from '../lib/useHealth';
 
 interface Props {
   health: HealthState;
+  samples: SamplesState;
 }
 
 const MAX_DESCRIPTION_CHARS = 300; // spec 5.4
@@ -20,7 +23,7 @@ function progressLabel(task: TaskInfo | null): string {
   return task.status === 'pending' ? `Waiting for the GPU… ${s}` : `Generating… ${s}`;
 }
 
-export function TtsTab({ health }: Props) {
+export function TtsTab({ health, samples }: Props) {
   const [text, setText] = useState('');
   const [description, setDescription] = useStoredString('khmervox.tts.description', '');
   const [seedRaw, setSeedRaw] = useStoredString('khmervox.tts.seed', String(DEFAULT_SEED));
@@ -150,7 +153,12 @@ export function TtsTab({ health }: Props) {
       </div>
 
       <ErrorBox error={error} />
-      {result && <AudioPlayer result={result} />}
+      {result && (
+        <>
+          <AudioPlayer result={result} />
+          <SaveAsSample key={result.taskId} result={result} samples={samples} />
+        </>
+      )}
     </section>
   );
 }
