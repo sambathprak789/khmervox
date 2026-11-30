@@ -29,7 +29,11 @@ The link looks like `https://<random>.trycloudflare.com/?key=<key>`. Opening it 
 
 Type text (max 1,000 characters), press **Generate** (or Ctrl+Enter), then play or **Download** the WAV (mono, 16-bit, 48 kHz). Every clip is also saved on Colab as `/content/outputs/_single/tts_<date>-<time>.wav`.
 
-The public tunnel ends any request after **100 seconds**. If a very long text takes longer than that, the app says so; use a shorter text.
+- **Voice description** (optional), e.g. `សម្លេងបុរស អាយុ ២៥-៣០ ឆ្នាំ`: VoxCPM2 voice design. Results can still vary a little between runs.
+- **Seed** (default `42`): the same seed and input give (nearly) the same voice. 🎲 picks a new one; empty means random each time. The browser remembers both.
+- The page asks the server for the result every 1.5 s, so long texts are not cut off by the tunnel's 100-second request limit.
+
+If the header shows **⚠️ Running on CPU — very slow**, Colab did not attach a GPU: *Runtime → Disconnect and delete runtime*, check *Change runtime type → T4 GPU*, then *Run all*. Check with `!nvidia-smi`.
 
 ### Files are temporary
 

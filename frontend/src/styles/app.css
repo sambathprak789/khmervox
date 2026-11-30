@@ -336,3 +336,46 @@ input[type='text']:focus {
     transform: rotate(360deg);
   }
 }
+
+.field-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.field-row .field {
+  margin-top: 0;
+}
+
+.field--grow {
+  flex: 1 1 320px;
+}
+
+.field--seed {
+  flex: 0 0 220px;
+}
+
+.input-group {
+  display: flex;
+  gap: 6px;
+}
+
+.input-group input {
+  flex: 1;
+  min-width: 0;
+}
+
+.input-group .btn--icon {
+  height: auto;
+  width: 42px;
+}
+
+input[aria-invalid='true'] {
+  border-color: var(--status-error);
+}
+
+@media (max-width: 767px) {
+  .field--seed {
+    flex: 1 1 100%;
+  }
+}

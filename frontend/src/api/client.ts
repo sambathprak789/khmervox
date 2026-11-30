@@ -1,4 +1,4 @@
-import type { ErrorBody, Health } from './types';
+import type { ErrorBody, Health, TaskInfo } from './types';
 
 /** An error returned by the backend (or a network failure, with status 0). */
 export class ApiError extends Error {
@@ -88,13 +88,66 @@ export async function toAudioResult(res: Response, fallbackName: string): Promis
   };
 }
 
-/** POST /tts {text} → WAV (spec 2.3 B). */
-export async function postTts(text: string, signal?: AbortSignal): Promise<AudioResult> {
-  const res = await apiFetch('/tts', {
+export interface TtsInput {
+  text: string;
+  description?: string;
+  seed?: number | null;
+}
+
+/** How often a running task is polled (spec 2.3 B, polling). */
+export const TASK_POLL_MS = 1500;
+
+function sleep(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(new DOMException('Aborted', 'AbortError'));
+    const t = window.setTimeout(resolve, ms);
+    signal?.addEventListener(
+      'abort',
+      () => {
+        window.clearTimeout(t);
+        reject(new DOMException('Aborted', 'AbortError'));
+      },
+      { once: true },
+    );
+  });
+}
+
+/**
+ * Poll a task until it is done, then download its WAV. Every request is short,
+ * so the tunnel's 100-second limit never applies.
+ */
+export async function waitForTask(
+  taskId: string,
+  opts: { signal?: AbortSignal; onUpdate?: (t: TaskInfo) => void; intervalMs?: number } = {},
+): Promise<AudioResult> {
+  const base = `/tts/tasks/${encodeURIComponent(taskId)}`;
+  for (;;) {
+    const task = await apiJson<TaskInfo>(base, { cache: 'no-store', signal: opts.signal });
+    opts.onUpdate?.(task);
+    if (task.status === 'done') {
+      const res = await apiFetch(`${base}/audio`, { signal: opts.signal });
+      const result = await toAudioResult(res, task.filename);
+      return { ...result, durationSec: result.durationSec ?? task.duration_sec };
+    }
+    if (task.status === 'error') throw new ApiError(500, task.error ?? 'Generation failed');
+    await sleep(opts.intervalMs ?? TASK_POLL_MS, opts.signal);
+  }
+}
+
+/** POST /tts → task_id, then poll until the WAV is ready (spec 2.3 B). */
+export async function generateTts(
+  input: TtsInput,
+  opts: { signal?: AbortSignal; onUpdate?: (t: TaskInfo) => void } = {},
+): Promise<AudioResult> {
+  const { task_id } = await apiJson<{ task_id: string }>('/tts', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ text }),
-    signal,
+    body: JSON.stringify({
+      text: input.text,
+      description: input.description?.trim() || null,
+      seed: input.seed ?? null,
+    }),
+    signal: opts.signal,
   });
-  return toAudioResult(res, 'tts.wav');
+  return waitForTask(task_id, opts);
 }

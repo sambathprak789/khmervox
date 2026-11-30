@@ -22,7 +22,8 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .auth import FailureLimiter, make_auth_middleware
 from .config import Settings
-from .tts_engine import EngineNotReady, GenerateRequest, GenerationError, TTSEngine, create_engine, write_wav
+from .tasks import TaskStore
+from .tts_engine import MAX_SEED, GenerateRequest, TTSEngine, create_engine, design_text
 
 log = logging.getLogger("khmervox")
 
@@ -67,8 +68,28 @@ class ApiError(Exception):
         self.details = details or []
 
 
+MAX_DESCRIPTION_CHARS = 300  # spec 5.4
+
+
 class TtsBody(BaseModel):
     text: str
+    description: str | None = None
+    seed: int | None = None
+
+
+def check_seed(seed: int | None) -> int | None:
+    if seed is not None and not 0 <= seed <= MAX_SEED:
+        raise ApiError(422, f"seed must be a whole number from 0 to {MAX_SEED}")
+    return seed
+
+
+def check_description(description: str | None) -> str:
+    description = (description or "").strip()
+    if len(description) > MAX_DESCRIPTION_CHARS:
+        raise ApiError(
+            422, f"description is too long ({len(description)} characters, max {MAX_DESCRIPTION_CHARS})"
+        )
+    return description
 
 
 def check_text(text: str, max_chars: int, field: str = "text") -> str:
@@ -90,24 +111,18 @@ def single_output_path(output_dir: Path, prefix: str) -> Path:
     return path
 
 
-def wav_response(path: Path, duration: float) -> FileResponse:
-    return FileResponse(
-        path,
-        media_type="audio/wav",
-        filename=path.name,
-        headers={"X-Duration-Sec": str(duration), "Cache-Control": "no-store"},
-    )
+def wav_response(path: Path, duration: float | None) -> FileResponse:
+    headers = {"Cache-Control": "no-store"}
+    if duration is not None:
+        headers["X-Duration-Sec"] = str(duration)
+    return FileResponse(path, media_type="audio/wav", filename=path.name, headers=headers)
 
 
-def run_generation(engine: TTSEngine, req: GenerateRequest, path: Path) -> float:
-    try:
-        audio = engine.generate(req, priority="interactive")
-    except EngineNotReady as exc:
-        raise ApiError(503, str(exc)) from exc
-    except GenerationError as exc:
-        raise ApiError(500, str(exc)) from exc
-    assert engine.sample_rate is not None
-    return write_wav(path, audio, engine.sample_rate)
+def require_ready(engine: TTSEngine) -> None:
+    if engine.status == "loading":
+        raise ApiError(503, "The model is still loading. Try again in a moment.")
+    if engine.status == "error":
+        raise ApiError(503, f"The model failed to load: {engine.error}")
 
 
 def create_app(settings: Settings, engine: TTSEngine) -> FastAPI:
@@ -161,14 +176,37 @@ def create_app(settings: Settings, engine: TTSEngine) -> FastAPI:
             },
         }
 
-    @app.post("/tts")
-    def tts(body: TtsBody) -> FileResponse:
-        """Text -> WAV with the model's default voice (spec 2.3 B)."""
+    tasks = TaskStore(engine)
+    app.state.tasks = tasks
+
+    @app.post("/tts", status_code=202)
+    def tts(body: TtsBody) -> dict[str, Any]:
+        """Start Text -> Speech (spec 2.3 B). Poll GET /tts/tasks/{task_id}, then fetch /audio."""
         text = check_text(body.text, settings.max_text_chars)
-        path = single_output_path(settings.output_dir, "tts")
-        duration = run_generation(engine, GenerateRequest(text=text), path)
-        log.info("tts saved %s (%.2fs)", path.name, duration)
-        return wav_response(path, duration)
+        description = check_description(body.description)
+        seed = check_seed(body.seed)
+        require_ready(engine)
+        req = GenerateRequest(text=design_text(description, text), seed=seed)
+        task = tasks.submit("tts", req, single_output_path(settings.output_dir, "tts"))
+        return {"task_id": task.task_id}
+
+    @app.get("/tts/tasks/{task_id}")
+    def tts_task(task_id: str) -> dict[str, Any]:
+        task = tasks.get(task_id)
+        if task is None:
+            raise ApiError(404, "Task not found. It may be from an earlier Colab run.")
+        return task.to_json()
+
+    @app.get("/tts/tasks/{task_id}/audio")
+    def tts_task_audio(task_id: str) -> FileResponse:
+        task = tasks.get(task_id)
+        if task is None:
+            raise ApiError(404, "Task not found. It may be from an earlier Colab run.")
+        if task.status != "done":
+            raise ApiError(409, f"The audio is not ready (status: {task.status}).")
+        if not task.path.is_file():
+            raise ApiError(410, "The audio file is gone. Was the Colab runtime restarted?")
+        return wav_response(task.path, task.duration_sec)
 
     _mount_frontend(app, settings.frontend_dist)
     return app

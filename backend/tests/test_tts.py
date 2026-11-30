@@ -31,30 +31,70 @@ def signed_in(settings: Settings, engine) -> TestClient:  # type: ignore[no-unty
     return c
 
 
-def test_tts_returns_16bit_mono_wav(client: TestClient, settings: Settings) -> None:
-    r = client.post("/tts", json={"text": KHMER})
-    assert r.status_code == 200
-    assert r.headers["content-type"] == "audio/wav"
-    assert 'filename="tts_' in r.headers["content-disposition"]
-    info = sf.info(io.BytesIO(r.content))
-    assert info.samplerate == 48000
-    assert info.channels == 1
-    assert info.subtype == "PCM_16"
-    assert float(r.headers["x-duration-sec"]) == pytest.approx(info.duration, abs=0.01)
+def wait_task(c: TestClient, task_id: str, timeout: float = 5.0) -> dict:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        body = c.get(f"/tts/tasks/{task_id}").json()
+        if body["status"] in ("done", "error"):
+            return body
+        time.sleep(0.01)
+    raise AssertionError("task did not finish")
+
+
+def run_tts(c: TestClient, **body):  # type: ignore[no-untyped-def]
+    r = c.post("/tts", json=body)
+    assert r.status_code == 202, r.text
+    task = wait_task(c, r.json()["task_id"])
+    return task, c.get(f"/tts/tasks/{task['task_id']}/audio")
+
+
+def test_tts_task_gives_16bit_mono_wav(client: TestClient, settings: Settings) -> None:
+    task, audio = run_tts(client, text=KHMER)
+    assert task["status"] == "done"
+    assert task["error"] is None
+    assert task["filename"].startswith("tts_") and task["filename"].endswith(".wav")
+    assert audio.status_code == 200
+    assert audio.headers["content-type"] == "audio/wav"
+    assert f'filename="{task["filename"]}"' in audio.headers["content-disposition"]
+    info = sf.info(io.BytesIO(audio.content))
+    assert (info.samplerate, info.channels, info.subtype) == (48000, 1, "PCM_16")
+    assert task["duration_sec"] == pytest.approx(info.duration, abs=0.01)
+    assert float(audio.headers["x-duration-sec"]) == task["duration_sec"]
     saved = list((settings.output_dir / "_single").glob("tts_*.wav"))
-    assert len(saved) == 1
+    assert [p.name for p in saved] == [task["filename"]]
     assert not list((settings.output_dir / "_single").glob("*.part"))
 
 
-def test_tts_sends_trimmed_khmer_text_to_engine(settings: Settings, engine: FakeEngine) -> None:
+def test_tts_sends_trimmed_text_to_engine(settings: Settings, engine: FakeEngine) -> None:
     c = signed_in(settings, engine)
-    assert c.post("/tts", json={"text": f"  {KHMER}\n"}).status_code == 200
+    run_tts(c, text=f"  {KHMER}\n")
     assert engine.calls[-1] == GenerateRequest(text=KHMER)
+
+
+def test_tts_description_and_seed(settings: Settings, engine: FakeEngine) -> None:
+    c = signed_in(settings, engine)
+    run_tts(c, text=KHMER, description=" សម្លេងបុរស អាយុ ២៥-៣០ ឆ្នាំ ", seed=42)
+    assert engine.calls[-1] == GenerateRequest(text=f"(សម្លេងបុរស អាយុ ២៥-៣០ ឆ្នាំ){KHMER}", seed=42)
+    run_tts(c, text="hi", description="", seed=None)
+    assert engine.calls[-1] == GenerateRequest(text="hi", seed=None)
+
+
+@pytest.mark.parametrize("seed", [-1, 2**31])
+def test_tts_rejects_bad_seed(client: TestClient, seed: int) -> None:
+    r = client.post("/tts", json={"text": "hi", "seed": seed})
+    assert r.status_code == 422
+    assert "seed" in r.json()["error"]
+
+
+def test_tts_rejects_long_description(client: TestClient) -> None:
+    r = client.post("/tts", json={"text": "hi", "description": "ក" * 301})
+    assert r.status_code == 422
+    assert "description is too long" in r.json()["error"]
 
 
 def test_tts_files_never_overwrite(client: TestClient, settings: Settings) -> None:
     for _ in range(3):
-        assert client.post("/tts", json={"text": "hello"}).status_code == 200
+        run_tts(client, text="hello")
     assert len(list((settings.output_dir / "_single").glob("tts_*.wav"))) == 3
 
 
@@ -69,7 +109,7 @@ def test_tts_rejects_long_text(client: TestClient) -> None:
     r = client.post("/tts", json={"text": "ក" * 1001})
     assert r.status_code == 422
     assert "too long (1001 characters, max 1000)" in r.json()["error"]
-    assert client.post("/tts", json={"text": "ក" * 1000}).status_code == 200
+    assert client.post("/tts", json={"text": "ក" * 1000}).status_code == 202
 
 
 def test_tts_bad_body(client: TestClient) -> None:
@@ -88,6 +128,34 @@ def test_tts_while_model_loading_is_503(settings: Settings) -> None:
 
 def test_tts_needs_login(anon: TestClient) -> None:
     assert anon.post("/tts", json={"text": "hello"}).status_code == 401
+    assert anon.get("/tts/tasks/abc").status_code == 401
+
+
+def test_unknown_task_is_404(client: TestClient) -> None:
+    assert client.get("/tts/tasks/nope").status_code == 404
+    assert client.get("/tts/tasks/nope/audio").status_code == 404
+
+
+def test_audio_before_done_is_409(settings: Settings) -> None:
+    engine = FakeEngine(delay_sec=0.3)
+    engine.load()
+    c = signed_in(settings, engine)
+    task_id = c.post("/tts", json={"text": "hi"}).json()["task_id"]
+    r = c.get(f"/tts/tasks/{task_id}/audio")
+    assert r.status_code == 409
+    assert wait_task(c, task_id)["status"] == "done"
+    assert c.get(f"/tts/tasks/{task_id}/audio").status_code == 200
+
+
+def test_task_reports_elapsed_while_running(settings: Settings) -> None:
+    engine = FakeEngine(delay_sec=0.3)
+    engine.load()
+    c = signed_in(settings, engine)
+    task_id = c.post("/tts", json={"text": "hi"}).json()["task_id"]
+    time.sleep(0.1)
+    body = c.get(f"/tts/tasks/{task_id}").json()
+    assert body["status"] in ("pending", "running")
+    assert body["elapsed_sec"] >= 0
 
 
 class OomEngine(FakeEngine):
@@ -95,12 +163,14 @@ class OomEngine(FakeEngine):
         raise RuntimeError("CUDA out of memory. Tried to allocate 2.00 GiB")
 
 
-def test_tts_out_of_memory_is_clear_500(settings: Settings) -> None:
+def test_tts_out_of_memory_is_clear_error(settings: Settings) -> None:
     engine = OomEngine()
     engine.load()
-    r = signed_in(settings, engine).post("/tts", json={"text": "hello"})
-    assert r.status_code == 500
-    assert r.json()["error"].startswith("GPU out of memory")
+    c = signed_in(settings, engine)
+    task = wait_task(c, c.post("/tts", json={"text": "hello"}).json()["task_id"])
+    assert task["status"] == "error"
+    assert task["error"].startswith("GPU out of memory")
+    assert c.get(f"/tts/tasks/{task['task_id']}/audio").status_code == 409
     assert not engine.gpu.busy  # the lock is released after a failure
 
 
@@ -117,6 +187,8 @@ def test_generate_request_prompt_pair_rule() -> None:
         GenerateRequest(text="x", prompt_wav_path="a.wav")
     with pytest.raises(ValueError):
         GenerateRequest(text=" ")
+    with pytest.raises(ValueError):
+        GenerateRequest(text="x", seed=-1)
     GenerateRequest(text="x", reference_wav_path="a.wav", prompt_wav_path="a.wav", prompt_text="t")
 
 
@@ -150,7 +222,10 @@ def test_voxcpm_engine_passes_official_arguments() -> None:
     old = VoxCPMEngine("openbmb/VoxCPM2")
     old.model, old.status = Model(), "ok"
     assert engine.adopt_model_from(old)
-    engine.generate(GenerateRequest(text="hi", reference_wav_path="r.wav"))
+    engine._seed = lambda seed: seeds.append(seed)  # type: ignore[method-assign]
+    seeds: list[int] = []
+    engine.generate(GenerateRequest(text="hi", reference_wav_path="r.wav", seed=7))
+    assert seeds == [7]
     assert old.model.kwargs == {
         "text": "hi",
         "reference_wav_path": "r.wav",
@@ -159,6 +234,23 @@ def test_voxcpm_engine_passes_official_arguments() -> None:
         "cfg_value": 2.5,
         "inference_timesteps": 12,
     }
+
+
+def test_device_reported() -> None:
+    engine = VoxCPMEngine("openbmb/VoxCPM2")
+    assert engine.device is None
+
+    class M:
+        class tts_model:  # noqa: N801
+            sample_rate = 48000
+            device = "cuda:0"
+
+    old = VoxCPMEngine("openbmb/VoxCPM2")
+    old.model, old.status = M(), "ok"
+    engine.adopt_model_from(old)
+    assert engine.device == "cuda"
+    M.tts_model.device = "cpu"
+    assert engine.device == "cpu"
 
 
 def test_adopt_model_needs_loaded_same_model() -> None:

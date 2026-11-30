@@ -13,6 +13,7 @@ export interface Health {
   gpu_memory_total_mb: number | null;
   disk_free_gb: number;
   sample_rate: number | null;
+  device: 'cuda' | 'cpu' | null;
   gpu_busy: boolean;
   limits: Limits;
 }
@@ -86,3 +87,19 @@ export interface ErrorBody {
   error: string;
   details?: string[];
 }
+
+export type TaskStatus = 'pending' | 'running' | 'done' | 'error';
+
+/** GET /tts/tasks/{task_id} */
+export interface TaskInfo {
+  task_id: string;
+  kind: string;
+  status: TaskStatus;
+  error: string | null;
+  elapsed_sec: number;
+  duration_sec: number | null;
+  filename: string;
+}
+
+/** Largest seed accepted by the backend (2^31 - 1). */
+export const MAX_SEED = 2147483647;

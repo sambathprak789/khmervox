@@ -31,6 +31,7 @@ import soundfile as sf
 log = logging.getLogger("khmervox")
 
 EngineStatus = Literal["loading", "ok", "error"]
+MAX_SEED = 2**31 - 1
 Priority = Literal["interactive", "batch"]
 
 
@@ -84,10 +85,13 @@ class GenerateRequest:
     reference_wav_path: str | None = None
     prompt_wav_path: str | None = None
     prompt_text: str | None = None
+    seed: int | None = None  # same seed + same input -> (nearly) the same voice
 
     def __post_init__(self) -> None:
         if not self.text.strip():
             raise ValueError("text must not be empty")
+        if self.seed is not None and not 0 <= self.seed <= MAX_SEED:
+            raise ValueError(f"seed must be between 0 and {MAX_SEED}")
         if (self.prompt_wav_path is None) != (self.prompt_text is None):
             raise ValueError("prompt_wav_path and prompt_text must be given together")
 
@@ -194,6 +198,11 @@ class TTSEngine(ABC):
     def gpu_info(self) -> dict[str, Any]:
         return {"gpu": None, "gpu_memory_used_mb": None, "gpu_memory_total_mb": None}
 
+    @property
+    def device(self) -> str | None:
+        """ "cuda" or "cpu" once loaded. The UI warns when the real model runs on the CPU."""
+        return "cpu" if self.status == "ok" else None
+
     def info(self) -> dict[str, Any]:
         return {
             "engine": self.name,
@@ -202,6 +211,7 @@ class TTSEngine(ABC):
             "status": self.status,
             "error": self.error,
             "sample_rate": self.sample_rate,
+            "device": self.device,
             "gpu_busy": self.gpu.busy,
             **self.gpu_info(),
         }
@@ -263,7 +273,25 @@ class VoxCPMEngine(TTSEngine):
         self.error = None
         return True
 
+    @property
+    def device(self) -> str | None:
+        if self.status != "ok" or self.model is None:
+            return None
+        dev = str(getattr(self.model.tts_model, "device", "cpu"))
+        return "cuda" if dev.startswith("cuda") else dev
+
+    def _seed(self, seed: int) -> None:
+        import random
+
+        import torch
+
+        random.seed(seed)
+        np.random.seed(seed)
+        torch.manual_seed(seed)  # also seeds CUDA
+
     def _generate(self, req: GenerateRequest) -> np.ndarray:
+        if req.seed is not None:
+            self._seed(req.seed)
         return self.model.generate(
             text=req.text,
             reference_wav_path=req.reference_wav_path,
