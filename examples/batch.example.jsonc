@@ -1,0 +1,23 @@
+// KhmerVox batch example (JSONC: comments and trailing commas are allowed).
+// Each speaker gets a folder in the ZIP (male/, female/).
+[
+  {
+    "speaker": "male",
+    "description": "សម្លេងបុរស អាយុ ២៥-៣០ ឆ្នាំ", // used when "voice_1" has no uploaded audio
+    "sample": "voice_1", // the id of an uploaded reference voice
+    "seed": 42, // optional: voice design seed
+    "scripts": [
+      { "text": "សួស្ដី ខ្ញុំឈ្មោះ មករា", "output": "m_0001.wav" },
+      { "text": "តើអ្នកសុខសប្បាយទេ?", "output": "m_0002.wav" },
+    ],
+  },
+  {
+    "speaker": "female",
+    "description": "សម្លេងស្រី អាយុ ៣០-៣៥ ឆ្នាំ",
+    "sample": "voice_2",
+    "scripts": [
+      /* "output" is the file name and must be unique in the whole batch */
+      { "text": "សួស្ដី ខ្ញុំឈ្មោះ ជាតា", "output": "f_0001.wav" },
+    ],
+  },
+]

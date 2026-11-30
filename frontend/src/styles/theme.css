@@ -28,7 +28,10 @@
   /* Latin glyphs come from Inter; Khmer glyphs fall through to Kantumruy Pro. */
   --font: 'Inter', 'Kantumruy Pro', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-khmer: 'Kantumruy Pro', 'Inter', system-ui, sans-serif;
-  --font-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  /* Kantumruy Pro before the generic family, so Khmer inside code (JSON) is shaped properly. */
+  --font-mono:
+    ui-monospace, 'SFMono-Regular', Menlo, Consolas, 'DejaVu Sans Mono', 'Liberation Mono',
+    'Kantumruy Pro', monospace;
 }
 
 :root[data-theme='dark'] {

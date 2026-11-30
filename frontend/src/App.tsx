@@ -63,7 +63,7 @@ export default function App() {
         <div role="tabpanel">
           {tab === 'tts' && <TtsTab health={health} samples={samples} />}
           {tab === 'clone' && <CloneTab health={health} samples={samples} />}
-          {tab === 'batch' && <BatchTab />}
+          {tab === 'batch' && <BatchTab health={health} samples={samples} />}
         </div>
       </main>
     </>

@@ -2,7 +2,7 @@
 
 Khmer text-to-speech web app. A Google Colab notebook runs **VoxCPM2** on the GPU, serves a FastAPI backend **and** the React web app on one public link (Cloudflare Quick Tunnel).
 
-> Status: **Milestone 3 (Clone voice + samples)**. Text → Speech, voice cloning, and saved reference voices work. Batch JSON arrives in Milestones 4–6.
+> Status: **Milestone 4 (Batch: validate + samples)**. Text → Speech, voice cloning, saved samples and batch validation work. Batch generation arrives in Milestone 5, downloads and ZIP in Milestone 6.
 
 ## Run on Colab
 
@@ -41,6 +41,30 @@ Type the text, then pick the reference voice: a **saved sample** (e.g. `voice_1`
 
 Saved samples live in `/content/samples/<id>.wav` (+ `<id>.txt` transcript). Saving the same id again replaces it. **🗑 Delete** (next to the selected sample) removes it after a confirmation step; clips already generated from it are kept. A sample used by a running batch job cannot be deleted until the job ends.
 
+A reference in another language (e.g. Chinese) still copies the timbre, but the Khmer can take on that language's intonation. A Khmer reference sounds most natural. Tip: generate one long Khmer clip from the foreign reference, **Save as sample**, then clone from that Khmer clip.
+
+### Batch JSON
+
+Paste or upload the batch (see [`examples/batch.example.jsonc`](examples/batch.example.jsonc), or press **Load example**), then **Validate**:
+
+```jsonc
+[
+  {
+    "speaker": "male",                         // folder name in the ZIP: letters, digits, _ or -
+    "description": "សម្លេងបុរស អាយុ ២៥-៣០ ឆ្នាំ", // used when the sample has no uploaded audio
+    "sample": "voice_1",                       // id of an uploaded reference voice
+    "seed": 42,                                // optional
+    "scripts": [
+      { "text": "សួស្ដី ខ្ញុំឈ្មោះ មករា", "output": "m_0001.wav" }
+    ]
+  }
+]
+```
+
+Rules: `//` and `/* */` comments and trailing commas are allowed; every script needs `text` (max 1,000 characters) and `output` (a `.wav` file name, unique in the whole batch, letters, digits, `_ - .` only); a speaker needs a sample with uploaded audio or a `description`. Every problem is listed at once. Speaker names and outputs are compared without case (`m_01.wav` and `M_01.WAV` clash), because they become file names.
+
+The **Samples** panel has one row per sample id with its status: ✅ uploaded, ⚠️ will use the description, or ❌ missing. Upload, replace, play or delete a sample there; the batch is checked again right away.
+
 If the header shows **⚠️ Running on CPU — very slow**, Colab did not attach a GPU: *Runtime → Disconnect and delete runtime*, check *Change runtime type → T4 GPU*, then *Run all*. Check with `!nvidia-smi`.
 
 ### Files are temporary
@@ -78,7 +102,10 @@ python -m backend   # prints http://127.0.0.1:8000/?key=...
 
 ```
 notebook/khmervox_colab.ipynb   Colab entry point: config, install, build, run, link
-backend/                        FastAPI app (main.py, auth.py, config.py, tts_engine.py) + tests/
+backend/                        FastAPI app (main.py, auth.py, config.py, tts_engine.py, tasks.py,
+                                samples.py, validation.py) + tests/
+tests/validation_cases.json     batch validation cases shared by pytest and Vitest
+examples/batch.example.jsonc    example batch
 frontend/                       React + Vite + TypeScript (src/api, components, tabs, lib, styles)
 ```
 
