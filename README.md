@@ -1,3 +1,67 @@
 # KhmerVox
 
-Khmer text-to-speech web app (VoxCPM2 on Google Colab + React).
+Khmer text-to-speech web app. A Google Colab notebook runs **VoxCPM2** on the GPU, serves a FastAPI backend **and** the React web app on one public link (Cloudflare Quick Tunnel).
+
+> Status: **Milestone 1 (foundation)**. The app opens, signs you in, and shows the backend health. Speech generation arrives in Milestone 2.
+
+## Run on Colab
+
+1. Open [`notebook/khmervox_colab.ipynb`](notebook/khmervox_colab.ipynb) in Google Colab
+   (*File → Open notebook → GitHub*, paste `sambathprak789/khmervox`).
+2. *Runtime → Change runtime type →* **T4 GPU**.
+3. Optional secrets (🔑 in the left sidebar, then allow notebook access):
+   - `KHMERVOX_KEY`: a fixed access key. Without it, every run makes a new random key.
+   - `HF_TOKEN`: a Hugging Face token, for a faster model download.
+4. *Runtime → Run all*. The first run installs packages, builds the web app and downloads the model (a few minutes).
+5. Click **Open KhmerVox** in the output of the last cell. The header shows **● Ready (T4)** when the model is loaded.
+
+To test another branch, set `BRANCH = "dev"` (or the branch name) in cell 1, then *Run all*.
+
+### Access key
+
+The link looks like `https://<random>.trycloudflare.com/?key=<key>`. Opening it stores a session cookie and removes the key from the address bar. Anyone with the link can use your GPU, so:
+
+- Don't share the link or screenshots of it.
+- **Before sharing or saving the notebook, use *Edit → Clear all outputs*.** Colab saves cell outputs (including the link) in the `.ipynb` file.
+- 10 wrong keys within 10 minutes block that IP for 10 minutes.
+
+### Files are temporary
+
+Everything is stored in `/content` (`/content/outputs`, `/content/samples`, `/content/khmervox.log`) and is **deleted when the Colab runtime stops**. Download your results.
+
+### Voice consent
+
+Only upload voice samples from people who agreed to have their voice cloned.
+
+## Develop
+
+```bash
+# Backend (Python 3.10+)
+python -m venv .venv && . .venv/bin/activate
+pip install -r backend/requirements-dev.txt
+pytest
+ruff check . && ruff format --check .
+
+# Frontend (Node 22)
+cd frontend
+npm ci
+npm run lint && npm run format:check && npm test
+npm run build
+```
+
+Run the whole app on your computer without a GPU (fake engine, no speech):
+
+```bash
+cd frontend && npm run build && cd ..
+python -m backend   # prints http://127.0.0.1:8000/?key=...
+```
+
+## Layout
+
+```
+notebook/khmervox_colab.ipynb   Colab entry point: config, install, build, run, link
+backend/                        FastAPI app (main.py, auth.py, config.py, tts_engine.py) + tests/
+frontend/                       React + Vite + TypeScript (src/api, components, tabs, lib, styles)
+```
+
+The full spec is kept in the "Application Engineer" Claude project (`khmervox-spec.md`).

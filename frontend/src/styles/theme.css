@@ -1,0 +1,56 @@
+/* Colours and type (spec 3.3, 3.5). Light is the default; dark applies via [data-theme='dark']. */
+
+:root {
+  color-scheme: light;
+
+  --bg: #f7f7fb;
+  --card: #ffffff;
+  --border: #e4e4ec;
+  --text: #1a1b23;
+  --text-muted: #646677;
+  --input-bg: #ffffff;
+
+  --accent: #4f46e5;
+  --accent-hover: #4338ca;
+  --accent-text: #ffffff;
+  --accent-soft: #eef0ff;
+
+  --status-pending: #8a8d9b;
+  --status-running: #2563eb;
+  --status-done: #16a34a;
+  --status-error: #dc2626;
+  --status-warn: #d97706;
+
+  --radius: 8px;
+  --radius-sm: 6px;
+  --shadow: 0 1px 2px rgb(16 18 30 / 6%), 0 1px 3px rgb(16 18 30 / 8%);
+
+  /* Latin glyphs come from Inter; Khmer glyphs fall through to Kantumruy Pro. */
+  --font: 'Inter', 'Kantumruy Pro', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-khmer: 'Kantumruy Pro', 'Inter', system-ui, sans-serif;
+  --font-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --bg: #0f1115;
+  --card: #181b22;
+  --border: #2a2e38;
+  --text: #e6e7ec;
+  --text-muted: #9a9daa;
+  --input-bg: #12141a;
+
+  --accent: #818cf8;
+  --accent-hover: #a5b4fc;
+  --accent-text: #0f1115;
+  --accent-soft: #23264a;
+
+  --status-pending: #8b8fa0;
+  --status-running: #60a5fa;
+  --status-done: #4ade80;
+  --status-error: #f87171;
+  --status-warn: #fbbf24;
+
+  --shadow: 0 1px 2px rgb(0 0 0 / 40%);
+}

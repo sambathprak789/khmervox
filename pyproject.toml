@@ -1,0 +1,16 @@
+[project]
+name = "khmervox"
+version = "0.1.0"
+description = "Khmer TTS web app: React frontend + FastAPI/VoxCPM2 backend on Google Colab"
+requires-python = ">=3.10"
+
+[tool.ruff]
+line-length = 110
+target-version = "py310"
+extend-exclude = ["frontend", "notebook"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "BLE"]
+
+[tool.pytest.ini_options]
+testpaths = ["backend/tests"]
