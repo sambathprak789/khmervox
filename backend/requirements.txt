@@ -1,0 +1,7 @@
+# Server dependencies. The notebook installs these, plus `voxcpm` (which brings torch etc.).
+fastapi>=0.115
+uvicorn>=0.30
+python-multipart>=0.0.9
+pydantic>=2.7
+numpy>=1.26
+soundfile>=0.12
