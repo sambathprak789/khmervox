@@ -2,7 +2,7 @@
 
 Khmer text-to-speech web app. A Google Colab notebook runs **VoxCPM2** on the GPU, serves a FastAPI backend **and** the React web app on one public link (Cloudflare Quick Tunnel).
 
-> Status: **Milestone 4 (Batch: validate + samples)**. Text → Speech, voice cloning, saved samples and batch validation work. Batch generation arrives in Milestone 5, downloads and ZIP in Milestone 6.
+> Status: **Milestone 5 (batch generation)**. Text → Speech, voice cloning, samples, batch validation and batch generation work. Per-file download, players in the table and the ZIP arrive in Milestone 6.
 
 ## Run on Colab
 
@@ -65,6 +65,18 @@ Rules: `//` and `/* */` comments and trailing commas are allowed; every script n
 
 The **Samples** panel has one row per sample id with its status: ✅ uploaded, ⚠️ will use the description, or ❌ missing. Upload, replace, play or delete a sample there; the batch is checked again right away.
 
+**Generate all** sends the batch to Colab (it is validated again there) and starts a job. Scripts run one at a time on the GPU, in JSON order; the page polls every 1.5 s and shows a progress bar, counts per speaker, and each row's status (`pending → running → done / error`) and voice mode. Only one job runs at a time; **Cancel job** stops the scripts that have not started. **Generate** on a finished row makes it again. Reloading the page picks the job up again.
+
+How each speaker gets its voice, checked again before every script:
+
+- sample audio **with** transcript → cloned with the transcript (closest match)
+- sample audio without transcript → timbre cloned
+- no audio, but a `description` → the **first** script is designed from the description (+ seed, default 42) and saved as that speaker's sample (its `"sample"` id, or `auto_<speaker>`), with its text as transcript; the other scripts clone it, so the speaker keeps one voice. Don't like it? Delete or replace the sample, then **Generate** the rows again.
+
+Uploading a sample while a job runs affects the scripts that have not started. A sample used by a running job can't be deleted. Files: `/content/outputs/<job_id>/<speaker>/<output>`, plus `job.json` with every script's status.
+
+Speed on a T4 is roughly 0.15–0.2 s per character: 1,000 scripts of 50 characters take about 3 hours. Keep the Colab tab open; free Colab can disconnect long sessions.
+
 If the header shows **⚠️ Running on CPU — very slow**, Colab did not attach a GPU: *Runtime → Disconnect and delete runtime*, check *Change runtime type → T4 GPU*, then *Run all*. Check with `!nvidia-smi`.
 
 ### Files are temporary
@@ -103,7 +115,7 @@ python -m backend   # prints http://127.0.0.1:8000/?key=...
 ```
 notebook/khmervox_colab.ipynb   Colab entry point: config, install, build, run, link
 backend/                        FastAPI app (main.py, auth.py, config.py, tts_engine.py, tasks.py,
-                                samples.py, validation.py) + tests/
+                                samples.py, validation.py, jobs.py) + tests/
 tests/validation_cases.json     batch validation cases shared by pytest and Vitest
 examples/batch.example.jsonc    example batch
 frontend/                       React + Vite + TypeScript (src/api, components, tabs, lib, styles)

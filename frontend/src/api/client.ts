@@ -1,4 +1,4 @@
-import type { ErrorBody, Health, Sample, TaskInfo } from './types';
+import type { ErrorBody, Health, Job, Sample, Script, TaskInfo } from './types';
 
 /** An error returned by the backend (or a network failure, with status 0). */
 export class ApiError extends Error {
@@ -219,4 +219,34 @@ export function saveSampleFromTask(
 /** DELETE /samples/{id} (spec change 6.3). 409 while a running batch job uses it. */
 export async function deleteSample(id: string): Promise<void> {
   await apiFetch(`/samples/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}
+
+// ----- batch jobs (spec 2.3 D) -----
+
+/** POST /batch with the JSON exactly as typed (JSONC); the server validates it again. */
+export function startBatch(text: string): Promise<{ job_id: string; warnings: string[] }> {
+  return apiJson('/batch', {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+    body: text,
+  });
+}
+
+export function getJob(jobId: string, signal?: AbortSignal): Promise<Job> {
+  return apiJson<Job>(`/batch/${encodeURIComponent(jobId)}`, { cache: 'no-store', signal });
+}
+
+/** The newest job of this Colab run, or null (so a reload can pick it up again). */
+export function getCurrentJob(): Promise<Job | null> {
+  return apiJson<Job | null>('/batch/current', { cache: 'no-store' });
+}
+
+export function regenerateItem(jobId: string, output: string): Promise<Script> {
+  return apiJson<Script>(`/batch/${encodeURIComponent(jobId)}/item/${encodeURIComponent(output)}`, {
+    method: 'POST',
+  });
+}
+
+export function cancelJob(jobId: string): Promise<Job> {
+  return apiJson<Job>(`/batch/${encodeURIComponent(jobId)}/cancel`, { method: 'POST' });
 }

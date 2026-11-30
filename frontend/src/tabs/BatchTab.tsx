@@ -1,9 +1,18 @@
 import { useEffect, useMemo, useState } from 'react';
 import example from '../../../examples/batch.example.jsonc?raw';
 import { DEFAULT_LIMITS } from '../api/types';
+import { ErrorBox } from '../components/ErrorBox';
+import { JobProgress } from '../components/JobProgress';
 import { ResultsTable } from '../components/ResultsTable';
 import { SamplesPanel } from '../components/SamplesPanel';
-import { partialSpeakers, validateBatch, type ValidationResult } from '../lib/batch';
+import {
+  partialSpeakers,
+  validateBatch,
+  type BatchSpeaker,
+  type ValidationResult,
+} from '../lib/batch';
+import { fromBatch, fromJob } from '../lib/table';
+import { useJob } from '../lib/useJob';
 import type { SamplesState } from '../lib/samples';
 import type { HealthState } from '../lib/useHealth';
 
@@ -43,6 +52,13 @@ export function BatchTab({ health, samples }: Props) {
   const [text, setText] = useState('');
   const [validated, setValidated] = useState<string | null>(null); // the text that was validated
   const [fileError, setFileError] = useState<string | null>(null);
+  // Which one the table shows: the job, or a batch validated after it.
+  const [view, setView] = useState<'job' | 'validated'>('job');
+  const [startWarnings, setStartWarnings] = useState<string[]>([]);
+  const ready = health.kind === 'ready';
+  const jobState = useJob(ready, () => void samples.refresh());
+  const { job } = jobState;
+  const jobActive = job !== null && job.status !== 'finished';
 
   const limits = 'health' in health ? health.health.limits : DEFAULT_LIMITS;
   const withAudio = useMemo(() => new Set(samples.samples.map((s) => s.id)), [samples.samples]);
@@ -56,12 +72,38 @@ export function BatchTab({ health, samples }: Props) {
     [validated, withAudio, limits.max_scripts, limits.max_text_chars],
   );
   const stale = validated !== null && validated !== text;
+  const showJob = job !== null && (jobActive || view === 'job' || result === null);
+
   // With errors, still show the samples we can read, so a missing voice can be uploaded.
-  const panelSpeakers = useMemo(
-    () =>
-      result === null ? [] : result.ok ? (result.speakers ?? []) : partialSpeakers(validated ?? ''),
-    [result, validated],
-  );
+  const panelSpeakers: BatchSpeaker[] = useMemo(() => {
+    if (showJob && job) {
+      return job.speakers.map((sp) => ({
+        speaker: sp.speaker,
+        description: sp.description,
+        sample: sp.sample,
+        seed: sp.seed,
+        scripts: [],
+      }));
+    }
+    if (result === null) return [];
+    return result.ok ? (result.speakers ?? []) : partialSpeakers(validated ?? '');
+  }, [showJob, job, result, validated]);
+
+  const validate = (t: string) => {
+    setValidated(t);
+    setView('validated');
+    setStartWarnings([]);
+    jobState.clearError();
+  };
+
+  const generateAll = async () => {
+    if (!result?.ok || validated === null) return;
+    const warnings = await jobState.start(validated);
+    if (warnings !== null) {
+      setStartWarnings(warnings);
+      setView('job');
+    }
+  };
 
   useEffect(() => {
     if (validated !== null) void samples.refresh();
@@ -81,7 +123,7 @@ export function BatchTab({ health, samples }: Props) {
     }
     const content = await file.text();
     setText(content);
-    setValidated(content);
+    validate(content);
   };
 
   return (
@@ -113,7 +155,7 @@ export function BatchTab({ health, samples }: Props) {
           <button
             type="button"
             className="btn"
-            onClick={() => setValidated(text)}
+            onClick={() => validate(text)}
             disabled={!text.trim() || tooBig}
           >
             Validate
@@ -134,7 +176,7 @@ export function BatchTab({ health, samples }: Props) {
             className="btn btn--ghost"
             onClick={() => {
               setText(example);
-              setValidated(example);
+              validate(example);
             }}
           >
             Load example
@@ -162,18 +204,48 @@ export function BatchTab({ health, samples }: Props) {
           maxUploadMb={limits.max_upload_mb}
         />
       )}
-      {result?.ok && result.speakers && (
-        <>
-          <section className="card">
-            <div className="actions">
-              <button type="button" className="btn" disabled title="Milestone 5">
-                Generate all
-              </button>
-              <span className="muted">Generation arrives in Milestone 5.</span>
-            </div>
-          </section>
-          <ResultsTable speakers={result.speakers} />
-        </>
+      <section className="card">
+        <div className="actions">
+          <button
+            type="button"
+            className="btn"
+            onClick={() => void generateAll()}
+            disabled={!ready || jobActive || !result?.ok || stale}
+            title={
+              jobActive
+                ? 'A job is running'
+                : !result?.ok
+                  ? 'Validate a batch without problems first'
+                  : stale
+                    ? 'The JSON was edited: Validate again'
+                    : 'Generate every script'
+            }
+          >
+            Generate all{result?.ok && !jobActive ? ` (${result.script_count})` : ''}
+          </button>
+          {!ready && <span className="muted">Waiting for the backend to be ready…</span>}
+          {ready && jobActive && <span className="muted">Generating one script at a time…</span>}
+          {ready && !jobActive && !result?.ok && !job && (
+            <span className="muted">Validate a batch to start.</span>
+          )}
+        </div>
+        <ErrorBox error={jobState.error} />
+        {startWarnings.length > 0 && <ProblemList kind="warning" items={startWarnings} />}
+        {job && showJob && <JobProgress job={job} onCancel={() => void jobState.cancel()} />}
+        {job && !showJob && (
+          <p className="muted small">
+            The last job ({job.job_id}, {job.status}) is hidden while you work on a new batch.{' '}
+            <button type="button" className="btn btn--ghost btn--sm" onClick={() => setView('job')}>
+              Show it
+            </button>
+          </p>
+        )}
+      </section>
+
+      {showJob && job ? (
+        <ResultsTable speakers={fromJob(job)} onRegenerate={(o) => void jobState.regenerate(o)} />
+      ) : (
+        result?.ok && result.speakers && <ResultsTable speakers={fromBatch(result.speakers)} />
       )}
     </>
   );

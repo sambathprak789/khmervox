@@ -22,6 +22,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .auth import FailureLimiter, make_auth_middleware
 from .config import Settings
+from .jobs import JobError, JobRunner
 from .samples import (
     SampleError,
     SampleStore,
@@ -32,6 +33,7 @@ from .samples import (
 )
 from .tasks import Task, TaskStore
 from .tts_engine import MAX_SEED, GenerateRequest, TTSEngine, create_engine, design_text
+from .validation import validate_batch
 
 log = logging.getLogger("khmervox")
 
@@ -54,9 +56,9 @@ def setup_logging(log_file: Path | None) -> None:
     log._khmervox_configured = True  # type: ignore[attr-defined]
 
 
-def error_json(status: int, message: str, details: list[str] | None = None) -> JSONResponse:
-    """Every error uses the same body: {"error": "...", "details": [...]}."""
-    return JSONResponse({"error": message, "details": details or []}, status_code=status)
+def error_json(status: int, message: str, details: list[str] | None = None, **extra: Any) -> JSONResponse:
+    """Every error uses the same body: {"error": "...", "details": [...]} (+ e.g. job_id)."""
+    return JSONResponse({"error": message, "details": details or [], **extra}, status_code=status)
 
 
 def disk_free_gb(path: Path) -> float:
@@ -166,6 +168,10 @@ def create_app(settings: Settings, engine: TTSEngine) -> FastAPI:
     async def api_error(_: Request, exc: ApiError) -> JSONResponse:
         return error_json(exc.status, exc.message, exc.details)
 
+    @app.exception_handler(JobError)
+    async def job_error(_: Request, exc: JobError) -> JSONResponse:
+        return error_json(exc.status, exc.message, **exc.extra)
+
     @app.exception_handler(SampleError)
     async def sample_error(_: Request, exc: SampleError) -> JSONResponse:
         return error_json(exc.status, str(exc))
@@ -209,6 +215,62 @@ def create_app(settings: Settings, engine: TTSEngine) -> FastAPI:
     samples = SampleStore(settings.samples_dir)
     app.state.tasks = tasks
     app.state.samples = samples
+
+    jobs = JobRunner(engine, samples, settings.output_dir)
+    app.state.jobs = jobs
+
+    # ----- batch (spec 2.3 D) -----
+
+    @app.post("/batch", status_code=202)
+    async def create_batch(request: Request) -> dict[str, Any]:
+        """Body: the batch JSON as typed (JSONC allowed). It is validated again here."""
+        limit = settings.max_json_mb * 1024 * 1024
+        if int(request.headers.get("content-length") or 0) > limit:
+            raise ApiError(413, f"The batch JSON is larger than {settings.max_json_mb} MB.")
+        raw = await request.body()
+        if len(raw) > limit:
+            raise ApiError(413, f"The batch JSON is larger than {settings.max_json_mb} MB.")
+        try:
+            text = raw.decode("utf-8")
+        except UnicodeDecodeError as exc:
+            raise ApiError(422, "The batch JSON must be UTF-8 text.") from exc
+        with_audio = {s.id for s in samples.list()}
+        result = validate_batch(text, with_audio, settings.max_scripts, settings.max_text_chars)
+        if not result.ok:
+            n = len(result.errors)
+            raise ApiError(422, f"The batch has {n} problem{'s' if n != 1 else ''}.", result.errors)
+        free = disk_free_gb(settings.output_dir)
+        if free < settings.min_free_disk_gb:
+            raise ApiError(
+                507,
+                f"Not enough disk space on Colab: {free:.1f} GB free, "
+                f"at least {settings.min_free_disk_gb:g} GB needed. Delete old outputs first.",
+            )
+        require_ready(engine)
+        job = jobs.create(result.speakers or [])
+        return {"job_id": job.job_id, "warnings": result.warnings}
+
+    @app.get("/batch/current")
+    def current_batch() -> dict[str, Any] | None:
+        """The newest job of this Colab run (or null), so the page can pick it up after a reload."""
+        job = jobs.latest()
+        return None if job is None else jobs.snapshot(job)
+
+    @app.get("/batch/{job_id}")
+    def get_batch(job_id: str) -> dict[str, Any]:
+        job = jobs.get(job_id)
+        if job is None:
+            raise ApiError(404, "Job not found. It may be from an earlier Colab run.")
+        return jobs.snapshot(job)
+
+    @app.post("/batch/{job_id}/item/{output}", status_code=202)
+    def regenerate_item(job_id: str, output: str) -> dict[str, Any]:
+        require_ready(engine)
+        return jobs.regenerate(job_id, output).to_json()
+
+    @app.post("/batch/{job_id}/cancel")
+    def cancel_batch(job_id: str) -> dict[str, Any]:
+        return jobs.snapshot(jobs.cancel(job_id))
 
     # ----- samples (spec 2.1 #4) -----
 
