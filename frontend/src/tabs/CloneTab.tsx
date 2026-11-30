@@ -1,11 +1,13 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { generateClone, sampleAudioUrl, type AudioResult } from '../api/client';
+import { useEffect, useMemo, useState } from 'react';
+import { generateClone, sampleAudioUrl } from '../api/client';
 import { DEFAULT_LIMITS, type TaskInfo } from '../api/types';
 import { AudioPlayer } from '../components/AudioPlayer';
 import { DeleteSampleButton } from '../components/DeleteSampleButton';
 import { ErrorBox } from '../components/ErrorBox';
 import { SaveAsSample } from '../components/SaveAsSample';
 import type { SamplesState } from '../lib/samples';
+import { useStoredString } from '../lib/storage';
+import { useTaskRunner } from '../lib/useTaskRunner';
 import { charCount, formatDuration, textProblem } from '../lib/text';
 import type { HealthState } from '../lib/useHealth';
 
@@ -31,20 +33,18 @@ function FilePreview({ file }: { file: File }) {
 }
 
 export function CloneTab({ health, samples }: Props) {
-  const [text, setText] = useState('');
-  const [source, setSource] = useState<Source>(samples.samples.length > 0 ? 'saved' : 'upload');
-  const [file, setFile] = useState<File | null>(null);
-  const [sampleId, setSampleId] = useState('');
-  const [transcript, setTranscript] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [task, setTask] = useState<TaskInfo | null>(null);
-  const [error, setError] = useState<unknown>(null);
-  const [result, setResult] = useState<AudioResult | null>(null);
-  const abortRef = useRef<AbortController | null>(null);
-
-  useEffect(() => () => abortRef.current?.abort(), []);
-
   const ready = health.kind === 'ready';
+  const [text, setText] = useStoredString('khmervox.clone.text', '');
+  const [sourceRaw, setSource] = useStoredString('khmervox.clone.source', 'saved');
+  const source: Source = sourceRaw === 'upload' ? 'upload' : 'saved';
+  // A chosen file cannot be remembered by the browser; it has to be picked again after a reload.
+  const [file, setFile] = useState<File | null>(null);
+  const [fileKey, setFileKey] = useState(0);
+  const [sampleId, setSampleId] = useStoredString('khmervox.clone.sample', '');
+  const [transcript, setTranscript] = useStoredString('khmervox.clone.transcript', '');
+  const runner = useTaskRunner('khmervox.clone.last', ready);
+  const { busy, task, error, result } = runner;
+
   const limits = 'health' in health ? health.health.limits : DEFAULT_LIMITS;
   const problem = textProblem(text, limits.max_text_chars);
   const selected = samples.samples.find((s) => s.id === sampleId) ?? null;
@@ -57,28 +57,27 @@ export function CloneTab({ health, samples }: Props) {
 
   const generate = async () => {
     if (!canGenerate) return;
-    const ctrl = new AbortController();
-    abortRef.current = ctrl;
-    setBusy(true);
-    setTask(null);
-    setError(null);
-    try {
-      setResult(
-        await generateClone(
-          {
-            text,
-            file: source === 'upload' ? file : null,
-            sampleId: source === 'saved' ? sampleId : null,
-            transcript,
-          },
-          { signal: ctrl.signal, onUpdate: setTask },
-        ),
-      );
-    } catch (err) {
-      if (!(err instanceof DOMException && err.name === 'AbortError')) setError(err);
-    } finally {
-      setBusy(false);
-    }
+    await runner.run(text, (opts) =>
+      generateClone(
+        {
+          text,
+          file: source === 'upload' ? file : null,
+          sampleId: source === 'saved' ? sampleId : null,
+          transcript,
+        },
+        opts,
+      ),
+    );
+  };
+
+  const clear = () => {
+    runner.clear();
+    setText('');
+    setSource('saved');
+    setFile(null);
+    setFileKey((k) => k + 1);
+    setSampleId('');
+    setTranscript('');
   };
 
   return (
@@ -179,6 +178,7 @@ export function CloneTab({ health, samples }: Props) {
         ) : (
           <div className="source-box">
             <input
+              key={fileKey}
               type="file"
               accept={ACCEPT}
               onChange={(e) => setFile(e.target.files?.[0] ?? null)}
@@ -235,6 +235,14 @@ export function CloneTab({ health, samples }: Props) {
           )}
         </button>
         {!ready && <span className="muted">Waiting for the backend to be ready…</span>}
+        <button
+          type="button"
+          className="btn btn--ghost btn--sm actions__end"
+          onClick={clear}
+          title="Clear the text, reference choice, transcript and last clip (in this browser)"
+        >
+          Clear
+        </button>
       </div>
 
       <ErrorBox error={error} />

@@ -39,6 +39,8 @@ The link looks like `https://<random>.trycloudflare.com/?key=<key>`. Opening it 
 
 **Files are temporary:** everything is stored in `/content` (`outputs/`, `samples/`, `khmervox.log`) and is **deleted when the Colab runtime stops**. The Batch tab warns you while finished files are not in a downloaded ZIP, and the browser asks before you close the tab.
 
+**Remembered in this browser:** each tab keeps its state when you switch tabs, and after a page reload: Text → Speech (text, description, seed, last clip), Clone voice (text, reference choice, transcript, last clip; an uploaded file must be picked again), Batch JSON (the JSON up to 1 MB and whether it was validated; the job itself always comes back from Colab). The last clips are fetched from Colab again, so they are gone once the runtime restarts. Each tab has a **Clear** button.
+
 ## Text → Speech
 
 Type text (max 1,000 characters), press **Generate** (or Ctrl+Enter), then play or **Download** the WAV (mono, 16-bit, 48 kHz). Every clip is also saved on Colab as `/content/outputs/_single/tts_<date>-<time>.wav`.

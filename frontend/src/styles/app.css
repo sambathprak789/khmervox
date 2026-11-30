@@ -795,3 +795,7 @@ code {
 a.btn {
   text-decoration: none;
 }
+
+.actions__end {
+  margin-left: auto;
+}

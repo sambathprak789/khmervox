@@ -60,10 +60,15 @@ export default function App() {
       <Header health={health} themeChoice={themeChoice} onThemeChange={setThemeChoice} />
       <main className="container">
         <Tabs active={tab} />
-        <div role="tabpanel">
-          {tab === 'tts' && <TtsTab health={health} samples={samples} />}
-          {tab === 'clone' && <CloneTab health={health} samples={samples} />}
-          {tab === 'batch' && <BatchTab health={health} samples={samples} />}
+        {/* All tabs stay mounted (only hidden), so switching tabs keeps their state. */}
+        <div role="tabpanel" hidden={tab !== 'tts'}>
+          <TtsTab health={health} samples={samples} />
+        </div>
+        <div role="tabpanel" hidden={tab !== 'clone'}>
+          <CloneTab health={health} samples={samples} />
+        </div>
+        <div role="tabpanel" hidden={tab !== 'batch'}>
+          <BatchTab health={health} samples={samples} />
         </div>
       </main>
     </>

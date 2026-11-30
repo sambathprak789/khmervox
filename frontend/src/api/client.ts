@@ -260,3 +260,20 @@ export function fileUrl(jobId: string, output: string, attempt = 0): string {
 export function zipUrl(jobId: string): string {
   return `/batch/${encodeURIComponent(jobId)}/zip`;
 }
+
+/**
+ * After a reload: get the result of an earlier Text → Speech / Clone task again from Colab.
+ * Waits if it is still running. Returns null when Colab no longer has it (runtime restarted).
+ */
+export async function restoreTask(
+  taskId: string,
+  text: string,
+  opts: { signal?: AbortSignal; onUpdate?: (t: TaskInfo) => void } = {},
+): Promise<AudioResult | null> {
+  try {
+    return { ...(await waitForTask(taskId, opts)), text };
+  } catch (err) {
+    if (err instanceof ApiError && (err.status === 404 || err.status === 410)) return null;
+    throw err;
+  }
+}
