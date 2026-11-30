@@ -232,3 +232,40 @@ def test_save_as_sample_custom_transcript_and_errors(client: TestClient) -> None
     assert r.status_code == 422
     r = client.post("/samples/from-task", json={"task_id": "nope", "id": "v3"})
     assert r.status_code == 404
+
+
+# ----- delete (spec change 6.3) -----
+
+
+def test_delete_sample(client: TestClient, settings: Settings) -> None:
+    upload(client, "voice_1", tone_bytes(4), transcript=KHMER)
+    upload(client, "voice_2", tone_bytes(4))
+    r = client.delete("/samples/voice_1")
+    assert r.status_code == 200 and r.json() == {"deleted": "voice_1"}
+    assert [s["id"] for s in client.get("/samples").json()["samples"]] == ["voice_2"]
+    assert not any(settings.samples_dir.glob("voice_1.*"))
+    assert client.delete("/samples/voice_1").status_code == 404
+
+
+def test_delete_keeps_generated_clips(client: TestClient, settings: Settings) -> None:
+    task = wait_task(client, client.post("/tts", json={"text": "hi"}).json()["task_id"])
+    client.post("/samples/from-task", json={"task_id": task["task_id"], "id": "voice_1"})
+    assert client.delete("/samples/voice_1").status_code == 200
+    assert client.get(f"/tts/tasks/{task['task_id']}/audio").status_code == 200
+
+
+def test_delete_refused_while_job_uses_it(client: TestClient) -> None:
+    upload(client, "voice_1", tone_bytes(4))
+    client.app.state.samples.in_use = lambda: {"voice_1"}  # type: ignore[attr-defined]
+    r = client.delete("/samples/voice_1")
+    assert r.status_code == 409
+    assert "used by the running job" in r.json()["error"]
+    assert len(client.get("/samples").json()["samples"]) == 1
+
+
+def test_delete_bad_id(client: TestClient) -> None:
+    assert client.delete("/samples/a.b").status_code == 422
+
+
+def test_delete_needs_login(anon: TestClient) -> None:
+    assert anon.delete("/samples/voice_1").status_code == 401

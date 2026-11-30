@@ -39,7 +39,7 @@ Type text (max 1,000 characters), press **Generate** (or Ctrl+Enter), then play 
 
 Type the text, then pick the reference voice: a **saved sample** (e.g. `voice_1`) or **upload a file** (WAV, MP3, M4A, OGG, FLAC, WEBM, up to 20 MB; 3–30 s of clear speech works best). Uploaded files are converted to mono 16 kHz with ffmpeg and used once. Add the **exact transcript** of the reference for the closest match; without it, only the timbre is copied. Results are saved as `/content/outputs/_single/clone_<date>-<time>.wav` and can be saved as samples too.
 
-Saved samples live in `/content/samples/<id>.wav` (+ `<id>.txt` transcript). Saving the same id again replaces it.
+Saved samples live in `/content/samples/<id>.wav` (+ `<id>.txt` transcript). Saving the same id again replaces it. **🗑 Delete** (next to the selected sample) removes it after a confirmation step; clips already generated from it are kept. A sample used by a running batch job cannot be deleted until the job ends.
 
 If the header shows **⚠️ Running on CPU — very slow**, Colab did not attach a GPU: *Runtime → Disconnect and delete runtime*, check *Change runtime type → T4 GPU*, then *Run all*. Check with `!nvidia-smi`.
 

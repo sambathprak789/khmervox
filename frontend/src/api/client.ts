@@ -215,3 +215,8 @@ export function saveSampleFromTask(
     body: JSON.stringify({ task_id: taskId, id, transcript }),
   });
 }
+
+/** DELETE /samples/{id} (spec change 6.3). 409 while a running batch job uses it. */
+export async function deleteSample(id: string): Promise<void> {
+  await apiFetch(`/samples/${encodeURIComponent(id)}`, { method: 'DELETE' });
+}

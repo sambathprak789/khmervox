@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { generateClone, sampleAudioUrl, type AudioResult } from '../api/client';
 import { DEFAULT_LIMITS, type TaskInfo } from '../api/types';
 import { AudioPlayer } from '../components/AudioPlayer';
+import { DeleteSampleButton } from '../components/DeleteSampleButton';
 import { ErrorBox } from '../components/ErrorBox';
 import { SaveAsSample } from '../components/SaveAsSample';
 import type { SamplesState } from '../lib/samples';
@@ -137,15 +138,25 @@ export function CloneTab({ health, samples }: Props) {
             </p>
           ) : (
             <div className="source-box">
-              <select value={sampleId} onChange={(e) => setSampleId(e.target.value)}>
-                <option value="">Choose a sample…</option>
-                {samples.samples.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.id} · {formatDuration(s.duration_sec)}
-                    {s.transcript ? ' · with transcript' : ''}
-                  </option>
-                ))}
-              </select>
+              <div className="select-row">
+                <select value={sampleId} onChange={(e) => setSampleId(e.target.value)}>
+                  <option value="">Choose a sample…</option>
+                  {samples.samples.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.id} · {formatDuration(s.duration_sec)}
+                      {s.transcript ? ' · with transcript' : ''}
+                    </option>
+                  ))}
+                </select>
+                {selected && (
+                  <DeleteSampleButton
+                    key={selected.id}
+                    sampleId={selected.id}
+                    samples={samples}
+                    onDeleted={() => setSampleId('')}
+                  />
+                )}
+              </div>
               {selected && (
                 <>
                   <audio

@@ -243,6 +243,12 @@ def create_app(settings: Settings, engine: TTSEngine) -> FastAPI:
         log.info("sample %s saved from %s", sample.id, task.path.name)
         return sample.to_json()
 
+    @app.delete("/samples/{sample_id}")
+    def delete_sample(sample_id: str) -> dict[str, Any]:
+        samples.delete(sample_id)
+        log.info("sample %s deleted", sample_id)
+        return {"deleted": sample_id}
+
     @app.get("/samples/{sample_id}/audio")
     def sample_audio_file(sample_id: str) -> FileResponse:
         sample = samples.get(sample_id)

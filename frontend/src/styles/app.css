@@ -477,3 +477,41 @@ code {
   margin: 0;
   color: var(--status-done);
 }
+
+/* ---------- Delete ---------- */
+
+.select-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.btn--danger {
+  background: var(--status-error);
+  color: #fff;
+}
+
+.btn--danger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--status-error) 85%, #000);
+}
+
+.btn--danger-text {
+  color: var(--status-error);
+}
+
+.confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 1px solid color-mix(in srgb, var(--status-error) 40%, transparent);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--status-error) 6%, transparent);
+}
+
+.confirm .alert {
+  flex-basis: 100%;
+  margin-top: 4px;
+}

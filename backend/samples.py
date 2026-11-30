@@ -15,6 +15,7 @@ import shutil
 import subprocess
 import tempfile
 import threading
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -108,6 +109,8 @@ class SampleStore:
         self.dir = samples_dir
         self.dir.mkdir(parents=True, exist_ok=True)
         self._lock = threading.Lock()
+        # Returns the sample ids a running batch job uses; set by the job runner (M5).
+        self.in_use: Callable[[], set[str]] = set
 
     def wav_path(self, sample_id: str) -> Path:
         return self.dir / f"{sample_id}.wav"
@@ -170,6 +173,20 @@ class SampleStore:
         sample = self.get(sample_id)
         assert sample is not None
         return sample
+
+    def delete(self, sample_id: str) -> None:
+        """Delete a sample (spec change 6.3). Generated clips are not touched."""
+        sample_id = check_sample_id(sample_id)
+        with self._lock:
+            if not self.wav_path(sample_id).is_file():
+                raise SampleError(f"No saved sample named {sample_id!r}.", status=404)
+            if sample_id in self.in_use():
+                raise SampleError(
+                    f"{sample_id} is used by the running job. Wait until it finishes, or cancel it.",
+                    status=409,
+                )
+            for ext in (".wav", ".txt", ".json"):
+                (self.dir / f"{sample_id}{ext}").unlink(missing_ok=True)
 
 
 def save_upload_to_temp(chunks, max_bytes: int, suffix: str) -> Path:  # type: ignore[no-untyped-def]
