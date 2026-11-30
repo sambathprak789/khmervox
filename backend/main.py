@@ -15,7 +15,7 @@ from typing import Annotated, Any
 import uvicorn
 from fastapi import FastAPI, File, Form, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -34,6 +34,7 @@ from .samples import (
 from .tasks import Task, TaskStore
 from .tts_engine import MAX_SEED, GenerateRequest, TTSEngine, create_engine, design_text
 from .validation import validate_batch
+from .zipper import manifest_entries, stream_zip
 
 log = logging.getLogger("khmervox")
 
@@ -267,6 +268,40 @@ def create_app(settings: Settings, engine: TTSEngine) -> FastAPI:
     def regenerate_item(job_id: str, output: str) -> dict[str, Any]:
         require_ready(engine)
         return jobs.regenerate(job_id, output).to_json()
+
+    @app.get("/files/{job_id}/{output}")
+    def batch_file(job_id: str, output: str) -> FileResponse:
+        """Download one finished script (spec 2.3 D6)."""
+        job = jobs.get(job_id)
+        if job is None:
+            raise ApiError(404, "Job not found. It may be from an earlier Colab run.")
+        found = job.find(output)
+        if found is None:
+            raise ApiError(404, f"No script with output {output!r} in job {job_id}.")
+        sp, sc = found
+        path = jobs.script_path(job, sp, sc)
+        if sc.status != "done" or not path.is_file():
+            raise ApiError(409, f"{output} is not ready (status: {sc.status}).")
+        return wav_response(path, sc.duration_sec)
+
+    @app.get("/batch/{job_id}/zip")
+    def batch_zip(job_id: str) -> StreamingResponse:
+        """ZIP of every finished file, in speaker folders, plus manifest.json (spec 2.1 #9)."""
+        job = jobs.get(job_id)
+        if job is None:
+            raise ApiError(404, "Job not found. It may be from an earlier Colab run.")
+        entries = manifest_entries(jobs.snapshot(job), jobs.job_dir(job))
+        if not entries:
+            raise ApiError(409, "No finished files yet.")
+        log.info("zip %s: %d files", job_id, len(entries))
+        return StreamingResponse(
+            stream_zip(entries),
+            media_type="application/zip",
+            headers={
+                "Content-Disposition": f'attachment; filename="khmervox_{job_id}.zip"',
+                "Cache-Control": "no-store",
+            },
+        )
 
     @app.post("/batch/{job_id}/cancel")
     def cancel_batch(job_id: str) -> dict[str, Any]:

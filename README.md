@@ -1,10 +1,14 @@
 # KhmerVox
 
-Khmer text-to-speech web app. A Google Colab notebook runs **VoxCPM2** on the GPU, serves a FastAPI backend **and** the React web app on one public link (Cloudflare Quick Tunnel).
+Khmer text-to-speech web app for building voice datasets. A Google Colab notebook runs **VoxCPM2** on the GPU and serves a FastAPI backend **and** the React web app on one public link (Cloudflare Quick Tunnel). Paste one batch JSON, press **Generate all**, download a ZIP with one folder per speaker and a `manifest.json`.
 
-> Status: **Milestone 5 (batch generation)**. Text → Speech, voice cloning, samples, batch validation and batch generation work. Per-file download, players in the table and the ZIP arrive in Milestone 6.
+Three tabs:
 
-## Run on Colab
+- **Text → Speech**: text (+ optional voice description and seed) → WAV
+- **Clone voice**: text + a reference voice (saved sample or uploaded file, optional transcript) → WAV
+- **Batch JSON**: validate a batch, manage its samples, generate every script, download files or a ZIP
+
+## Quick start (Colab)
 
 1. Open [`notebook/khmervox_colab.ipynb`](notebook/khmervox_colab.ipynb) in Google Colab
    (*File → Open notebook → GitHub*, paste `sambathprak789/khmervox`).
@@ -13,39 +17,49 @@ Khmer text-to-speech web app. A Google Colab notebook runs **VoxCPM2** on the GP
    - `KHMERVOX_KEY`: a fixed access key. Without it, every run makes a new random key.
    - `HF_TOKEN`: a Hugging Face token, for a faster model download.
 4. *Runtime → Run all*. The first run installs packages, builds the web app and downloads the model (a few minutes).
-5. Click **Open KhmerVox** in the output of the last cell. The header shows **● Ready (T4)** when the model is loaded.
+5. Click **Open KhmerVox** in the output of **cell 7**. The header shows **● Ready (T4)** when the model is loaded.
 
-To test another branch, set `BRANCH = "dev"` (or the branch name) in cell 1, then *Run all*.
+Notebook cells: 1 config · 2 GPU check · 3 get the code · 4 Python packages · 5 Node.js + build · 6 cloudflared · 7 start + link · 8 *(optional)* smoke test · 9 *(optional)* log.
 
-### Access key
+- **Smoke test (cell 8)** makes one Khmer clip per voice mode (design → clone → clone + transcript) and plays them in the notebook, to check the model without the web app.
+- **Other branch**: set `BRANCH = "m6-downloads"` (for example) in cell 1, then *Run all*. In a running session, run cells 3, 5 and 7 again: the loaded model is kept.
+- **Settings** (cell 1): `CFG_VALUE` (2.0), `INFERENCE_TIMESTEPS` (10), limits (`MAX_SCRIPTS` 5000, `MAX_TEXT_CHARS` 1000, `MAX_UPLOAD_MB` 20, `MAX_JSON_MB` 5, `MIN_FREE_DISK_GB` 1).
 
-The link looks like `https://<random>.trycloudflare.com/?key=<key>`. Opening it stores a session cookie and removes the key from the address bar. Anyone with the link can use your GPU, so:
+If the header shows **⚠️ Running on CPU — very slow**, Colab did not attach a GPU: *Runtime → Disconnect and delete runtime*, check *Change runtime type → T4 GPU*, then *Run all*. Check with `!nvidia-smi`.
+
+## Access key and safety
+
+The link looks like `https://<random>.trycloudflare.com/?key=<key>`. Opening it stores a session cookie (HttpOnly, Secure, SameSite=Strict) and removes the key from the address bar. Anyone with the link can use your GPU, so:
 
 - Don't share the link or screenshots of it.
 - **Before sharing or saving the notebook, use *Edit → Clear all outputs*.** Colab saves cell outputs (including the link) in the `.ipynb` file.
 - 10 wrong keys within 10 minutes block that IP for 10 minutes.
 
-### Text → Speech
+**Voice consent:** only upload voice samples from people who agreed to have their voice cloned.
+
+**Files are temporary:** everything is stored in `/content` (`outputs/`, `samples/`, `khmervox.log`) and is **deleted when the Colab runtime stops**. The Batch tab warns you while finished files are not in a downloaded ZIP, and the browser asks before you close the tab.
+
+## Text → Speech
 
 Type text (max 1,000 characters), press **Generate** (or Ctrl+Enter), then play or **Download** the WAV (mono, 16-bit, 48 kHz). Every clip is also saved on Colab as `/content/outputs/_single/tts_<date>-<time>.wav`.
 
 - **Voice description** (optional), e.g. `សម្លេងបុរស អាយុ ២៥-៣០ ឆ្នាំ`: VoxCPM2 voice design. Results can still vary a little between runs.
-- **Seed** (default `42`): the same seed and input give (nearly) the same voice. 🎲 picks a new one; empty means random each time. The browser remembers both.
+- **Seed** (default `42`): the same seed and the same text give (nearly) the same voice. 🎲 picks a new one; empty means random each time. The browser remembers both.
 - The page asks the server for the result every 1.5 s, so long texts are not cut off by the tunnel's 100-second request limit.
 
 **Save as sample…** under a clip keeps it as a reference voice (e.g. `voice_1`, with the text as its transcript). A seed only repeats the voice for the *same* text; to keep one voice across different sentences, save a clip you like as a sample and clone it.
 
-### Clone voice
+## Clone voice
 
 Type the text, then pick the reference voice: a **saved sample** (e.g. `voice_1`) or **upload a file** (WAV, MP3, M4A, OGG, FLAC, WEBM, up to 20 MB; 3–30 s of clear speech works best). Uploaded files are converted to mono 16 kHz with ffmpeg and used once. Add the **exact transcript** of the reference for the closest match; without it, only the timbre is copied. Results are saved as `/content/outputs/_single/clone_<date>-<time>.wav` and can be saved as samples too.
 
-Saved samples live in `/content/samples/<id>.wav` (+ `<id>.txt` transcript). Saving the same id again replaces it. **🗑 Delete** (next to the selected sample) removes it after a confirmation step; clips already generated from it are kept. A sample used by a running batch job cannot be deleted until the job ends.
+Saved samples live in `/content/samples/<id>.wav` (+ `<id>.txt` transcript). Saving the same id again replaces it. **🗑 Delete** removes a sample after a confirmation step; clips already generated from it are kept. A sample used by a running batch job cannot be deleted until the job ends.
 
 A reference in another language (e.g. Chinese) still copies the timbre, but the Khmer can take on that language's intonation. A Khmer reference sounds most natural. Tip: generate one long Khmer clip from the foreign reference, **Save as sample**, then clone from that Khmer clip.
 
-### Batch JSON
+## Batch JSON
 
-Paste or upload the batch (see [`examples/batch.example.jsonc`](examples/batch.example.jsonc), or press **Load example**), then **Validate**:
+### 1. Write the batch
 
 ```jsonc
 [
@@ -53,44 +67,96 @@ Paste or upload the batch (see [`examples/batch.example.jsonc`](examples/batch.e
     "speaker": "male",                         // folder name in the ZIP: letters, digits, _ or -
     "description": "សម្លេងបុរស អាយុ ២៥-៣០ ឆ្នាំ", // used when the sample has no uploaded audio
     "sample": "voice_1",                       // id of an uploaded reference voice
-    "seed": 42,                                // optional
+    "seed": 42,                                // optional, for voice design
     "scripts": [
-      { "text": "សួស្ដី ខ្ញុំឈ្មោះ មករា", "output": "m_0001.wav" }
+      { "text": "សួស្ដី ខ្ញុំឈ្មោះ មករា", "output": "m_0001.wav" },
+      { "text": "តើអ្នកសុខសប្បាយទេ?", "output": "m_0002.wav" }
     ]
   }
 ]
 ```
 
-Rules: `//` and `/* */` comments and trailing commas are allowed; every script needs `text` (max 1,000 characters) and `output` (a `.wav` file name, unique in the whole batch, letters, digits, `_ - .` only); a speaker needs a sample with uploaded audio or a `description`. Every problem is listed at once. Speaker names and outputs are compared without case (`m_01.wav` and `M_01.WAV` clash), because they become file names.
+See [`examples/batch.example.jsonc`](examples/batch.example.jsonc) (or press **Load example**). Rules:
 
-The **Samples** panel has one row per sample id with its status: ✅ uploaded, ⚠️ will use the description, or ❌ missing. Upload, replace, play or delete a sample there; the batch is checked again right away.
+- `//` and `/* */` comments and trailing commas are allowed.
+- Every script needs `text` (max 1,000 characters) and `output`: a `.wav` file name, unique in the whole batch, using letters, digits, `_ - .` only (no folders, no `..`).
+- A speaker needs a `sample` with uploaded audio, or a `description`.
+- Speaker names and outputs are compared without case (`m_01.wav` and `M_01.WAV` clash), because they become file and folder names.
+- Unknown fields are reported as warnings and ignored. At most 5,000 scripts and 5 MB.
 
-**Generate all** sends the batch to Colab (it is validated again there) and starts a job. Scripts run one at a time on the GPU, in JSON order; the page polls every 1.5 s and shows a progress bar, counts per speaker, and each row's status (`pending → running → done / error`) and voice mode. Only one job runs at a time; **Cancel job** stops the scripts that have not started. **Generate** on a finished row makes it again. Reloading the page picks the job up again.
+### 2. Validate and upload samples
+
+Paste or **Upload .json**, then **Validate**. Every problem is listed at once, e.g. `male › script 2 (m_0002.wav): duplicate output`. The server checks the batch again when you press **Generate all**.
+
+The **Samples** panel has one row per sample id: ✅ uploaded, ⚠️ will use the description, or ❌ missing. Upload (with an optional transcript), replace, play or delete a sample there; the batch is checked again right away. A speaker without `"sample"` uses the id `auto_<speaker>`.
+
+### 3. Generate
+
+**Generate all** starts a job. Scripts run one at a time on the GPU, in JSON order (Text → Speech and Clone requests still go first). The page polls every 1.5 s and shows a progress bar, counts per speaker, and each row's status (`pending → running → done / error`) and voice mode. Only one job runs at a time; **Cancel job** stops the scripts that have not started. **Generate** on a finished row makes it again. Reloading the page picks the job up again.
 
 How each speaker gets its voice, checked again before every script:
 
 - sample audio **with** transcript → cloned with the transcript (closest match)
 - sample audio without transcript → timbre cloned
-- no audio, but a `description` → the **first** script is designed from the description (+ seed, default 42) and saved as that speaker's sample (its `"sample"` id, or `auto_<speaker>`), with its text as transcript; the other scripts clone it, so the speaker keeps one voice. Don't like it? Delete or replace the sample, then **Generate** the rows again.
+- no audio, but a `description` → the **first** script is designed from the description (+ seed, default 42) and saved as that speaker's sample (🎨 auto), with its text as transcript; the other scripts clone it, so the speaker keeps one voice. Don't like it? Delete or replace the sample, then **Generate** the rows again.
 
-Uploading a sample while a job runs affects the scripts that have not started. A sample used by a running job can't be deleted. Files: `/content/outputs/<job_id>/<speaker>/<output>`, plus `job.json` with every script's status.
+A failed script (e.g. GPU out of memory) is marked `error` with its message, and the job goes on.
 
-Speed on a T4 is roughly 0.15–0.2 s per character: 1,000 scripts of 50 characters take about 3 hours. Keep the Colab tab open; free Colab can disconnect long sessions.
+### 4. Download
 
-If the header shows **⚠️ Running on CPU — very slow**, Colab did not attach a GPU: *Runtime → Disconnect and delete runtime*, check *Change runtime type → T4 GPU*, then *Run all*. Check with `!nvidia-smi`.
+- Each finished row has a player and **Download**.
+- **Download ZIP** (as soon as one script is done, also during the job) gives `khmervox_<job_id>.zip`:
 
-### Files are temporary
+```
+male/m_0001.wav
+male/m_0002.wav
+female/f_0001.wav
+manifest.json
+```
 
-Everything is stored in `/content` (`/content/outputs`, `/content/samples`, `/content/khmervox.log`) and is **deleted when the Colab runtime stops**. Download your results.
+`manifest.json` lists every file in the ZIP (UTF-8):
 
-### Voice consent
+```json
+[
+  {
+    "output": "m_0001.wav",
+    "speaker": "male",
+    "sample": "voice_1",
+    "text": "សួស្ដី ខ្ញុំឈ្មោះ មករា",
+    "mode": "design",
+    "duration_sec": 2.4
+  }
+]
+```
 
-Only upload voice samples from people who agreed to have their voice cloned.
+On Colab the files are in `/content/outputs/<job_id>/<speaker>/<output>`, with `job.json` holding every script's status.
+
+**Time:** on a T4, about 0.15–0.2 s of generation per character; 1,000 scripts of 50 characters take about 3 hours. Keep the Colab tab active (free Colab can disconnect long or idle sessions), and download the ZIP now and then during a long job.
+
+## API
+
+All endpoints need the session cookie. Errors are `{"error": "...", "details": [...]}`.
+
+| Method + path | |
+|---|---|
+| `GET /health` | model status, device, GPU, memory, disk, limits |
+| `POST /tts` | `{text, description?, seed?}` → `202 {task_id}` |
+| `POST /tts/clone` | multipart `text` + `sample_audio` **or** `sample_id`, `sample_text?` → `202 {task_id, mode}` |
+| `GET /tts/tasks/{task_id}` · `/audio` | task status · WAV |
+| `GET /samples` · `POST /samples` | list · upload (`id`, `audio`, `transcript?`) |
+| `POST /samples/from-task` | save a finished clip as a sample |
+| `GET /samples/{id}/audio` · `DELETE /samples/{id}` | play · delete |
+| `POST /batch` | batch JSON (JSONC) → `202 {job_id, warnings}` |
+| `GET /batch/current` · `GET /batch/{job_id}` | newest job · job status |
+| `POST /batch/{job_id}/item/{output}` | generate one script again |
+| `POST /batch/{job_id}/cancel` | cancel pending scripts |
+| `GET /files/{job_id}/{output}` | one finished WAV |
+| `GET /batch/{job_id}/zip` | ZIP of finished files + manifest |
 
 ## Develop
 
 ```bash
-# Backend (Python 3.10+)
+# Backend (Python 3.10+, ffmpeg)
 python -m venv .venv && . .venv/bin/activate
 pip install -r backend/requirements-dev.txt
 pytest
@@ -103,22 +169,27 @@ npm run lint && npm run format:check && npm test
 npm run build
 ```
 
-Run the whole app on your computer without a GPU (fake engine, no speech):
+Run the whole app on your computer without a GPU (fake engine: tones instead of speech):
 
 ```bash
 cd frontend && npm run build && cd ..
-python -m backend   # prints http://127.0.0.1:8000/?key=...
+python -m backend                          # prints http://127.0.0.1:8000/?key=...
+KHMERVOX_FAKE_DELAY=1 python -m backend    # slow fake clips, to watch batch progress
 ```
 
 ## Layout
 
 ```
-notebook/khmervox_colab.ipynb   Colab entry point: config, install, build, run, link
-backend/                        FastAPI app (main.py, auth.py, config.py, tts_engine.py, tasks.py,
-                                samples.py, validation.py, jobs.py) + tests/
+notebook/khmervox_colab.ipynb   Colab entry point: config, install, build, run, link, smoke test
+backend/                        FastAPI app + tests/
+  main.py        routes, static frontend, errors       auth.py      key → cookie, wrong-key limit
+  config.py      KHMERVOX_* settings                   tts_engine.py VoxCPM2 / fake engine, GPU lock
+  tasks.py       Text → Speech / Clone tasks            samples.py   reference voices (ffmpeg)
+  validation.py  JSONC + batch rules                    jobs.py      batch queue and worker
+  zipper.py      streamed ZIP + manifest
+frontend/                       React + Vite + TypeScript (src/api, components, tabs, lib, styles)
 tests/validation_cases.json     batch validation cases shared by pytest and Vitest
 examples/batch.example.jsonc    example batch
-frontend/                       React + Vite + TypeScript (src/api, components, tabs, lib, styles)
 ```
 
 The full spec is kept in the "Application Engineer" Claude project (`khmervox-spec.md`).

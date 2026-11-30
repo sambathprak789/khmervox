@@ -250,3 +250,13 @@ export function regenerateItem(jobId: string, output: string): Promise<Script> {
 export function cancelJob(jobId: string): Promise<Job> {
   return apiJson<Job>(`/batch/${encodeURIComponent(jobId)}/cancel`, { method: 'POST' });
 }
+
+/** One finished script; ``attempt`` busts the browser cache after a "Generate again". */
+export function fileUrl(jobId: string, output: string, attempt = 0): string {
+  return `/files/${encodeURIComponent(jobId)}/${encodeURIComponent(output)}?v=${attempt}`;
+}
+
+/** ZIP of all finished files in speaker folders + manifest.json. */
+export function zipUrl(jobId: string): string {
+  return `/batch/${encodeURIComponent(jobId)}/zip`;
+}
