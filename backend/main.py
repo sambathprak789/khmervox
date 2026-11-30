@@ -10,10 +10,10 @@ import threading
 import time
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any
 
 import uvicorn
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, File, Form, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -22,7 +22,15 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .auth import FailureLimiter, make_auth_middleware
 from .config import Settings
-from .tasks import TaskStore
+from .samples import (
+    SampleError,
+    SampleStore,
+    check_sample_id,
+    clean_transcript,
+    convert_to_reference_wav,
+    save_upload_to_temp,
+)
+from .tasks import Task, TaskStore
 from .tts_engine import MAX_SEED, GenerateRequest, TTSEngine, create_engine, design_text
 
 log = logging.getLogger("khmervox")
@@ -75,6 +83,23 @@ class TtsBody(BaseModel):
     text: str
     description: str | None = None
     seed: int | None = None
+
+
+class SampleFromTaskBody(BaseModel):
+    task_id: str
+    id: str
+    transcript: str | None = None
+
+
+def upload_suffix(upload: UploadFile) -> str:
+    suffix = Path(upload.filename or "").suffix.lower()
+    return suffix if suffix and len(suffix) <= 6 and suffix[1:].isalnum() else ".bin"
+
+
+def read_upload(upload: UploadFile, max_mb: int) -> Path:
+    """Stream an upload to a temp file, refusing files over the limit (spec 6.4)."""
+    chunks = iter(lambda: upload.file.read(1 << 20), b"")
+    return save_upload_to_temp(chunks, max_mb * 1024 * 1024, upload_suffix(upload))
 
 
 def check_seed(seed: int | None) -> int | None:
@@ -141,6 +166,10 @@ def create_app(settings: Settings, engine: TTSEngine) -> FastAPI:
     async def api_error(_: Request, exc: ApiError) -> JSONResponse:
         return error_json(exc.status, exc.message, exc.details)
 
+    @app.exception_handler(SampleError)
+    async def sample_error(_: Request, exc: SampleError) -> JSONResponse:
+        return error_json(exc.status, str(exc))
+
     @app.exception_handler(StarletteHTTPException)
     async def http_error(_: Request, exc: StarletteHTTPException) -> JSONResponse:
         detail = exc.detail if isinstance(exc.detail, str) else "Request failed"
@@ -177,7 +206,55 @@ def create_app(settings: Settings, engine: TTSEngine) -> FastAPI:
         }
 
     tasks = TaskStore(engine)
+    samples = SampleStore(settings.samples_dir)
     app.state.tasks = tasks
+    app.state.samples = samples
+
+    # ----- samples (spec 2.1 #4) -----
+
+    @app.get("/samples")
+    def list_samples() -> dict[str, Any]:
+        return {"samples": [s.to_json() for s in samples.list()]}
+
+    @app.post("/samples", status_code=201)
+    def upload_sample(
+        audio: Annotated[UploadFile, File()],
+        id: Annotated[str, Form()] = "",  # noqa: A002 - field name from the spec
+        transcript: Annotated[str | None, Form()] = None,
+    ) -> dict[str, Any]:
+        sample_id = check_sample_id(id)
+        clean_transcript(transcript)  # fail before converting
+        raw = read_upload(audio, settings.max_upload_mb)
+        try:
+            sample = samples.save(sample_id, raw, transcript, source="upload")
+        finally:
+            raw.unlink(missing_ok=True)
+        log.info("sample %s saved (%.1fs)", sample.id, sample.duration_sec)
+        return sample.to_json()
+
+    @app.post("/samples/from-task", status_code=201)
+    def sample_from_task(body: SampleFromTaskBody) -> dict[str, Any]:
+        """ "Save as sample": keep a generated clip as a reference voice (spec 2.1 #2)."""
+        task = find_task(body.task_id)
+        if task.status != "done" or not task.path.is_file():
+            raise ApiError(409, "Only a finished clip can be saved as a sample.")
+        transcript = body.transcript if body.transcript is not None else task.text
+        sample = samples.save(body.id, task.path, transcript, source="generated")
+        log.info("sample %s saved from %s", sample.id, task.path.name)
+        return sample.to_json()
+
+    @app.delete("/samples/{sample_id}")
+    def delete_sample(sample_id: str) -> dict[str, Any]:
+        samples.delete(sample_id)
+        log.info("sample %s deleted", sample_id)
+        return {"deleted": sample_id}
+
+    @app.get("/samples/{sample_id}/audio")
+    def sample_audio_file(sample_id: str) -> FileResponse:
+        sample = samples.get(sample_id)
+        if sample is None:
+            raise ApiError(404, f"No saved sample named {sample_id!r}.")
+        return FileResponse(samples.wav_path(sample.id), media_type="audio/wav", filename=f"{sample.id}.wav")
 
     @app.post("/tts", status_code=202)
     def tts(body: TtsBody) -> dict[str, Any]:
@@ -187,21 +264,71 @@ def create_app(settings: Settings, engine: TTSEngine) -> FastAPI:
         seed = check_seed(body.seed)
         require_ready(engine)
         req = GenerateRequest(text=design_text(description, text), seed=seed)
-        task = tasks.submit("tts", req, single_output_path(settings.output_dir, "tts"))
+        task = tasks.submit("tts", req, single_output_path(settings.output_dir, "tts"), text=text)
         return {"task_id": task.task_id}
+
+    @app.post("/tts/clone", status_code=202)
+    def tts_clone(
+        text: Annotated[str, Form()],
+        sample_audio: Annotated[UploadFile | None, File()] = None,
+        sample_id: Annotated[str | None, Form()] = None,
+        sample_text: Annotated[str | None, Form()] = None,
+    ) -> dict[str, Any]:
+        """Clone a voice (spec 2.3 C): an uploaded clip, or a saved sample by id.
+
+        With a transcript, VoxCPM2 continues from the reference ("clone_transcript", the
+        closest match); without one it clones the timbre only ("clone").
+        """
+        text = check_text(text, settings.max_text_chars)
+        transcript = clean_transcript(sample_text)
+        has_upload = sample_audio is not None and bool(sample_audio.filename)
+        if has_upload == bool((sample_id or "").strip()):
+            raise ApiError(422, "Give either an uploaded sample_audio or a saved sample_id.")
+        require_ready(engine)
+
+        cleanup = None
+        if has_upload:
+            assert sample_audio is not None
+            raw = read_upload(sample_audio, settings.max_upload_mb)
+            ref = settings.output_dir / "_single" / f".ref-{secrets.token_hex(6)}.wav"
+            try:
+                convert_to_reference_wav(raw, ref)
+            finally:
+                raw.unlink(missing_ok=True)
+
+            def cleanup() -> None:
+                ref.unlink(missing_ok=True)
+        else:
+            sid = check_sample_id(sample_id or "")
+            sample = samples.get(sid)
+            if sample is None:
+                raise ApiError(404, f"No saved sample named {sid!r}. Upload it first.")
+            ref = samples.wav_path(sid)
+            transcript = transcript or sample.transcript
+
+        req = GenerateRequest(
+            text=text,
+            reference_wav_path=str(ref),
+            prompt_wav_path=str(ref) if transcript else None,
+            prompt_text=transcript,
+        )
+        path = single_output_path(settings.output_dir, "clone")
+        task = tasks.submit("clone", req, path, text=text, cleanup=cleanup)
+        return {"task_id": task.task_id, "mode": "clone_transcript" if transcript else "clone"}
+
+    def find_task(task_id: str) -> Task:
+        task = tasks.get(task_id)
+        if task is None:
+            raise ApiError(404, "Task not found. It may be from an earlier Colab run.")
+        return task
 
     @app.get("/tts/tasks/{task_id}")
     def tts_task(task_id: str) -> dict[str, Any]:
-        task = tasks.get(task_id)
-        if task is None:
-            raise ApiError(404, "Task not found. It may be from an earlier Colab run.")
-        return task.to_json()
+        return find_task(task_id).to_json()
 
     @app.get("/tts/tasks/{task_id}/audio")
     def tts_task_audio(task_id: str) -> FileResponse:
-        task = tasks.get(task_id)
-        if task is None:
-            raise ApiError(404, "Task not found. It may be from an earlier Colab run.")
+        task = find_task(task_id)
         if task.status != "done":
             raise ApiError(409, f"The audio is not ready (status: {task.status}).")
         if not task.path.is_file():

@@ -2,7 +2,7 @@
 
 Khmer text-to-speech web app. A Google Colab notebook runs **VoxCPM2** on the GPU, serves a FastAPI backend **and** the React web app on one public link (Cloudflare Quick Tunnel).
 
-> Status: **Milestone 2 (Text → Speech)**. Type text, generate a WAV with the model's default voice, play and download it. Voice cloning arrives in Milestone 3.
+> Status: **Milestone 3 (Clone voice + samples)**. Text → Speech, voice cloning, and saved reference voices work. Batch JSON arrives in Milestones 4–6.
 
 ## Run on Colab
 
@@ -32,6 +32,14 @@ Type text (max 1,000 characters), press **Generate** (or Ctrl+Enter), then play 
 - **Voice description** (optional), e.g. `សម្លេងបុរស អាយុ ២៥-៣០ ឆ្នាំ`: VoxCPM2 voice design. Results can still vary a little between runs.
 - **Seed** (default `42`): the same seed and input give (nearly) the same voice. 🎲 picks a new one; empty means random each time. The browser remembers both.
 - The page asks the server for the result every 1.5 s, so long texts are not cut off by the tunnel's 100-second request limit.
+
+**Save as sample…** under a clip keeps it as a reference voice (e.g. `voice_1`, with the text as its transcript). A seed only repeats the voice for the *same* text; to keep one voice across different sentences, save a clip you like as a sample and clone it.
+
+### Clone voice
+
+Type the text, then pick the reference voice: a **saved sample** (e.g. `voice_1`) or **upload a file** (WAV, MP3, M4A, OGG, FLAC, WEBM, up to 20 MB; 3–30 s of clear speech works best). Uploaded files are converted to mono 16 kHz with ffmpeg and used once. Add the **exact transcript** of the reference for the closest match; without it, only the timbre is copied. Results are saved as `/content/outputs/_single/clone_<date>-<time>.wav` and can be saved as samples too.
+
+Saved samples live in `/content/samples/<id>.wav` (+ `<id>.txt` transcript). Saving the same id again replaces it. **🗑 Delete** (next to the selected sample) removes it after a confirmation step; clips already generated from it are kept. A sample used by a running batch job cannot be deleted until the job ends.
 
 If the header shows **⚠️ Running on CPU — very slow**, Colab did not attach a GPU: *Runtime → Disconnect and delete runtime*, check *Change runtime type → T4 GPU*, then *Run all*. Check with `!nvidia-smi`.
 
