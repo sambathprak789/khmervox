@@ -13,7 +13,25 @@ export interface Health {
   gpu_memory_total_mb: number | null;
   disk_free_gb: number;
   sample_rate: number | null;
+  device: 'cuda' | 'cpu' | null;
+  gpu_busy: boolean;
+  limits: Limits;
 }
+
+export interface Limits {
+  max_text_chars: number;
+  max_upload_mb: number;
+  max_json_mb: number;
+  max_scripts: number;
+}
+
+/** Defaults from the spec (5.4, 6.4), used until /health has answered. */
+export const DEFAULT_LIMITS: Limits = {
+  max_text_chars: 1000,
+  max_upload_mb: 20,
+  max_json_mb: 5,
+  max_scripts: 5000,
+};
 
 export type ScriptStatus = 'pending' | 'running' | 'done' | 'error';
 export type VoiceMode = 'clone' | 'clone_transcript' | 'design';
@@ -69,3 +87,19 @@ export interface ErrorBody {
   error: string;
   details?: string[];
 }
+
+export type TaskStatus = 'pending' | 'running' | 'done' | 'error';
+
+/** GET /tts/tasks/{task_id} */
+export interface TaskInfo {
+  task_id: string;
+  kind: string;
+  status: TaskStatus;
+  error: string | null;
+  elapsed_sec: number;
+  duration_sec: number | null;
+  filename: string;
+}
+
+/** Largest seed accepted by the backend (2^31 - 1). */
+export const MAX_SEED = 2147483647;

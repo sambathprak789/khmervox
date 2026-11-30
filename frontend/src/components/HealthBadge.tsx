@@ -23,13 +23,17 @@ export function HealthBadge({ state }: Props) {
       break;
     case 'ready': {
       const h = state.health;
-      tone = 'ok';
-      label = `Ready (${gpuLabel(h.gpu)})`;
+      const onCpu = h.engine === 'voxcpm' && h.device !== 'cuda';
+      tone = onCpu ? 'warn' : 'ok';
+      label = onCpu ? 'Running on CPU — very slow' : `Ready (${gpuLabel(h.gpu)})`;
       const mem =
         h.gpu_memory_used_mb !== null && h.gpu_memory_total_mb !== null
           ? ` · GPU ${Math.round(h.gpu_memory_used_mb)} / ${Math.round(h.gpu_memory_total_mb)} MB`
           : '';
-      title = `${h.model}${h.engine === 'fake' ? ' (fake engine)' : ''}${mem} · disk free ${h.disk_free_gb.toFixed(1)} GB`;
+      const cpuHint = onCpu
+        ? 'Colab gave this session no GPU. Disconnect and delete the runtime, choose T4 GPU, then Run all. · '
+        : '';
+      title = `${cpuHint}${h.model}${h.engine === 'fake' ? ' (fake engine)' : ''}${mem} · disk free ${h.disk_free_gb.toFixed(1)} GB`;
       break;
     }
     case 'loading':

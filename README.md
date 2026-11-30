@@ -2,7 +2,7 @@
 
 Khmer text-to-speech web app. A Google Colab notebook runs **VoxCPM2** on the GPU, serves a FastAPI backend **and** the React web app on one public link (Cloudflare Quick Tunnel).
 
-> Status: **Milestone 1 (foundation)**. The app opens, signs you in, and shows the backend health. Speech generation arrives in Milestone 2.
+> Status: **Milestone 2 (Text → Speech)**. Type text, generate a WAV with the model's default voice, play and download it. Voice cloning arrives in Milestone 3.
 
 ## Run on Colab
 
@@ -24,6 +24,16 @@ The link looks like `https://<random>.trycloudflare.com/?key=<key>`. Opening it 
 - Don't share the link or screenshots of it.
 - **Before sharing or saving the notebook, use *Edit → Clear all outputs*.** Colab saves cell outputs (including the link) in the `.ipynb` file.
 - 10 wrong keys within 10 minutes block that IP for 10 minutes.
+
+### Text → Speech
+
+Type text (max 1,000 characters), press **Generate** (or Ctrl+Enter), then play or **Download** the WAV (mono, 16-bit, 48 kHz). Every clip is also saved on Colab as `/content/outputs/_single/tts_<date>-<time>.wav`.
+
+- **Voice description** (optional), e.g. `សម្លេងបុរស អាយុ ២៥-៣០ ឆ្នាំ`: VoxCPM2 voice design. Results can still vary a little between runs.
+- **Seed** (default `42`): the same seed and input give (nearly) the same voice. 🎲 picks a new one; empty means random each time. The browser remembers both.
+- The page asks the server for the result every 1.5 s, so long texts are not cut off by the tunnel's 100-second request limit.
+
+If the header shows **⚠️ Running on CPU — very slow**, Colab did not attach a GPU: *Runtime → Disconnect and delete runtime*, check *Change runtime type → T4 GPU*, then *Run all*. Check with `!nvidia-smi`.
 
 ### Files are temporary
 

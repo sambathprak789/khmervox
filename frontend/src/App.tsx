@@ -59,7 +59,7 @@ export default function App() {
       <main className="container">
         <Tabs active={tab} />
         <div role="tabpanel">
-          {tab === 'tts' && <TtsTab />}
+          {tab === 'tts' && <TtsTab health={health} />}
           {tab === 'clone' && <CloneTab />}
           {tab === 'batch' && <BatchTab />}
         </div>

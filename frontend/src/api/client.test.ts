@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { toApiError } from './client';
+import { filenameFromDisposition, toApiError } from './client';
 
 describe('toApiError', () => {
   it('reads the {error, details} body', async () => {
@@ -18,10 +18,27 @@ describe('toApiError', () => {
     expect((await toApiError(res)).message).toBe('សួស្ដី');
   });
 
+  it('explains the Cloudflare 100 s timeout', async () => {
+    const err = await toApiError(new Response('<html>524</html>', { status: 524 }));
+    expect(err.message).toMatch(/longer than 100 seconds/);
+  });
+
   it('falls back when the body is not JSON', async () => {
     const res = new Response('<html>oops</html>', { status: 502 });
     const err = await toApiError(res);
     expect(err.message).toBe('Request failed (HTTP 502)');
     expect(err.details).toEqual([]);
+  });
+});
+
+describe('filenameFromDisposition', () => {
+  it('reads the plain and UTF-8 forms', () => {
+    expect(filenameFromDisposition('attachment; filename="tts_20261130-190412.wav"', 'x.wav')).toBe(
+      'tts_20261130-190412.wav',
+    );
+    expect(filenameFromDisposition("attachment; filename*=UTF-8''a%20b.wav", 'x.wav')).toBe(
+      'a b.wav',
+    );
+    expect(filenameFromDisposition(null, 'x.wav')).toBe('x.wav');
   });
 });

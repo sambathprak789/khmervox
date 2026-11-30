@@ -1,4 +1,4 @@
-import type { ErrorBody, Health } from './types';
+import type { ErrorBody, Health, TaskInfo } from './types';
 
 /** An error returned by the backend (or a network failure, with status 0). */
 export class ApiError extends Error {
@@ -24,7 +24,9 @@ export async function toApiError(res: Response): Promise<ApiError> {
   const message =
     body && typeof body.error === 'string' && body.error
       ? body.error
-      : `Request failed (HTTP ${res.status})`;
+      : res.status === 524
+        ? 'The request took longer than 100 seconds, the public tunnel limit. Try a shorter text.'
+        : `Request failed (HTTP ${res.status})`;
   const details = Array.isArray(body?.details) ? body.details.map(String) : [];
   return new ApiError(res.status, message, details);
 }
@@ -37,7 +39,8 @@ export async function apiFetch(path: string, init?: RequestInit): Promise<Respon
   let res: Response;
   try {
     res = await fetch(path, init);
-  } catch {
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') throw err;
     throw new ApiError(0, 'Cannot reach the backend. Is the Colab notebook still running?');
   }
   if (!res.ok) throw await toApiError(res);
@@ -51,4 +54,100 @@ export async function apiJson<T>(path: string, init?: RequestInit): Promise<T> {
 
 export function getHealth(): Promise<Health> {
   return apiJson<Health>('/health', { cache: 'no-store' });
+}
+
+/** A generated clip, ready to play and download. */
+export interface AudioResult {
+  blob: Blob;
+  filename: string;
+  durationSec: number | null;
+}
+
+/** Read `filename="..."` (or RFC 5987 `filename*=UTF-8''...`) from a Content-Disposition header. */
+export function filenameFromDisposition(header: string | null, fallback: string): string {
+  if (!header) return fallback;
+  const star = /filename\*\s*=\s*UTF-8''([^;]+)/i.exec(header);
+  if (star) {
+    try {
+      return decodeURIComponent(star[1].trim());
+    } catch {
+      // fall through to the plain form
+    }
+  }
+  const plain = /filename\s*=\s*"([^"]+)"|filename\s*=\s*([^;]+)/i.exec(header);
+  const name = plain ? (plain[1] ?? plain[2]).trim() : '';
+  return name || fallback;
+}
+
+export async function toAudioResult(res: Response, fallbackName: string): Promise<AudioResult> {
+  const duration = Number(res.headers.get('X-Duration-Sec'));
+  return {
+    blob: await res.blob(),
+    filename: filenameFromDisposition(res.headers.get('Content-Disposition'), fallbackName),
+    durationSec: Number.isFinite(duration) && duration > 0 ? duration : null,
+  };
+}
+
+export interface TtsInput {
+  text: string;
+  description?: string;
+  seed?: number | null;
+}
+
+/** How often a running task is polled (spec 2.3 B, polling). */
+export const TASK_POLL_MS = 1500;
+
+function sleep(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(new DOMException('Aborted', 'AbortError'));
+    const t = window.setTimeout(resolve, ms);
+    signal?.addEventListener(
+      'abort',
+      () => {
+        window.clearTimeout(t);
+        reject(new DOMException('Aborted', 'AbortError'));
+      },
+      { once: true },
+    );
+  });
+}
+
+/**
+ * Poll a task until it is done, then download its WAV. Every request is short,
+ * so the tunnel's 100-second limit never applies.
+ */
+export async function waitForTask(
+  taskId: string,
+  opts: { signal?: AbortSignal; onUpdate?: (t: TaskInfo) => void; intervalMs?: number } = {},
+): Promise<AudioResult> {
+  const base = `/tts/tasks/${encodeURIComponent(taskId)}`;
+  for (;;) {
+    const task = await apiJson<TaskInfo>(base, { cache: 'no-store', signal: opts.signal });
+    opts.onUpdate?.(task);
+    if (task.status === 'done') {
+      const res = await apiFetch(`${base}/audio`, { signal: opts.signal });
+      const result = await toAudioResult(res, task.filename);
+      return { ...result, durationSec: result.durationSec ?? task.duration_sec };
+    }
+    if (task.status === 'error') throw new ApiError(500, task.error ?? 'Generation failed');
+    await sleep(opts.intervalMs ?? TASK_POLL_MS, opts.signal);
+  }
+}
+
+/** POST /tts → task_id, then poll until the WAV is ready (spec 2.3 B). */
+export async function generateTts(
+  input: TtsInput,
+  opts: { signal?: AbortSignal; onUpdate?: (t: TaskInfo) => void } = {},
+): Promise<AudioResult> {
+  const { task_id } = await apiJson<{ task_id: string }>('/tts', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      text: input.text,
+      description: input.description?.trim() || null,
+      seed: input.seed ?? null,
+    }),
+    signal: opts.signal,
+  });
+  return waitForTask(task_id, opts);
 }
