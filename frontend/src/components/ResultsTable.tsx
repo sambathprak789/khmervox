@@ -1,19 +1,30 @@
-import type { ScriptStatus } from '../api/types';
-import type { BatchSpeaker } from '../lib/batch';
+import type { ScriptStatus, VoiceMode } from '../api/types';
+import type { TableSpeaker } from '../lib/table';
+import { formatDuration } from '../lib/text';
 
-interface Props {
-  speakers: BatchSpeaker[];
-}
+const MODE_LABEL: Record<VoiceMode, string> = {
+  design: 'designed from description',
+  clone: 'cloned',
+  clone_transcript: 'cloned + transcript',
+};
 
 export function StatusPill({ status }: { status: ScriptStatus }) {
-  return <span className={`pill pill--${status}`}>{status}</span>;
+  return (
+    <span className={`pill pill--${status}`}>
+      {status === 'running' && <span className="spinner spinner--tiny" aria-hidden="true" />}
+      {status}
+    </span>
+  );
 }
 
-/**
- * Results, grouped by speaker (spec 2.3 D3). In Milestone 4 every row is "pending";
- * generation, players and downloads are wired up in Milestones 5 and 6.
- */
-export function ResultsTable({ speakers }: Props) {
+interface Props {
+  speakers: TableSpeaker[];
+  /** Set when a job exists: rows can be generated again. */
+  onRegenerate?: (output: string) => void;
+}
+
+/** Results grouped by speaker (spec 2.3 D3, D6, D7). Players and downloads arrive in M6. */
+export function ResultsTable({ speakers, onRegenerate }: Props) {
   return (
     <section className="card">
       <h2 className="card__title">Results</h2>
@@ -21,7 +32,11 @@ export function ResultsTable({ speakers }: Props) {
         <div key={sp.speaker} className="speaker-group">
           <div className="speaker-group__head">
             <h3>
-              {sp.speaker}/ <span className="muted small">0 / {sp.scripts.length} done</span>
+              {sp.speaker}/{' '}
+              <span className="muted small">
+                {sp.counts.done} / {sp.counts.total} done
+                {sp.counts.error > 0 && ` · ${sp.counts.error} error`}
+              </span>
             </h3>
             {sp.description && (
               <span className="muted" lang="km">
@@ -41,36 +56,50 @@ export function ResultsTable({ speakers }: Props) {
                 </tr>
               </thead>
               <tbody>
-                {sp.scripts.map((sc) => (
-                  <tr key={sc.output}>
-                    <td className="mono nowrap">{sc.output}</td>
-                    <td lang="km" className="cell-text">
-                      {sc.text}
-                    </td>
-                    <td>
-                      <StatusPill status="pending" />
-                    </td>
-                    <td className="muted">—</td>
-                    <td className="cell-actions">
-                      <button
-                        type="button"
-                        className="btn btn--ghost btn--sm"
-                        disabled
-                        title="Milestone 5"
-                      >
-                        Generate
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn--ghost btn--sm"
-                        disabled
-                        title="Milestone 6"
-                      >
-                        Download
-                      </button>
-                    </td>
-                  </tr>
-                ))}
+                {sp.scripts.map((sc) => {
+                  const busy = sc.status === 'pending' || sc.status === 'running';
+                  return (
+                    <tr key={sc.output} className={`row--${sc.status}`}>
+                      <td className="mono nowrap">{sc.output}</td>
+                      <td lang="km" className="cell-text">
+                        {sc.text}
+                      </td>
+                      <td className="cell-status">
+                        <StatusPill status={sc.status} />
+                        {sc.mode && <div className="muted small">{MODE_LABEL[sc.mode]}</div>}
+                        {sc.error && <div className="error-text small">{sc.error}</div>}
+                      </td>
+                      <td className="muted nowrap">
+                        {sc.duration_sec !== null ? formatDuration(sc.duration_sec) : '—'}
+                      </td>
+                      <td className="cell-actions">
+                        <button
+                          type="button"
+                          className="btn btn--ghost btn--sm"
+                          disabled={!onRegenerate || busy}
+                          onClick={() => onRegenerate?.(sc.output)}
+                          title={
+                            onRegenerate
+                              ? sc.attempts > 0
+                                ? `Generate again (attempt ${sc.attempts + 1})`
+                                : 'Generate'
+                              : 'Press Generate all first'
+                          }
+                        >
+                          Generate
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn--ghost btn--sm"
+                          disabled
+                          title="Milestone 6"
+                        >
+                          Download
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

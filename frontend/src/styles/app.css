@@ -694,3 +694,85 @@ code {
 :root[data-theme='dark'] .pill {
   color: #0f1115;
 }
+
+/* ---------- Job progress ---------- */
+
+.job {
+  margin-top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.job__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.job__head .btn {
+  margin-left: auto;
+}
+
+.progress {
+  display: flex;
+  height: 10px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--border);
+}
+
+.progress__done {
+  background: var(--status-done);
+  transition: width 0.4s ease;
+}
+
+.progress__error {
+  background: var(--status-error);
+  transition: width 0.4s ease;
+}
+
+.job__counts,
+.job__speakers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+.c-done {
+  color: var(--status-done);
+}
+.c-error {
+  color: var(--status-error);
+}
+.c-running {
+  color: var(--status-running);
+}
+.c-pending {
+  color: var(--status-pending);
+}
+
+.error-text {
+  color: var(--status-error);
+}
+
+.cell-status {
+  min-width: 130px;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.spinner--tiny {
+  width: 9px;
+  height: 9px;
+  border-width: 1.5px;
+}
+
+.row--running td {
+  background: color-mix(in srgb, var(--status-running) 6%, transparent);
+}

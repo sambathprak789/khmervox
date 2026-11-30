@@ -70,6 +70,9 @@ export interface Speaker {
   speaker: string;
   description: string | null;
   sample: string | null;
+  /** The voice id actually used: "sample", or auto_<speaker> (spec 5.3). */
+  sample_id: string;
+  seed: number | null;
   mode: VoiceMode | null;
   counts: Counts;
   scripts: Script[];
