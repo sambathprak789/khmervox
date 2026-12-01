@@ -5,13 +5,8 @@ import { DEFAULT_LIMITS } from '../api/types';
 import { ErrorBox } from '../components/ErrorBox';
 import { JobProgress } from '../components/JobProgress';
 import { ResultsTable } from '../components/ResultsTable';
-import { SamplesPanel } from '../components/SamplesPanel';
-import {
-  partialSpeakers,
-  validateBatch,
-  type BatchSpeaker,
-  type ValidationResult,
-} from '../lib/batch';
+import { SpeakersPanel } from '../components/SpeakersPanel';
+import { partialScenes, validateBatch, type BatchScene, type ValidationResult } from '../lib/batch';
 import { fromBatch, fromJob } from '../lib/table';
 import { useUnsavedFiles } from '../lib/unsaved';
 import { useJob } from '../lib/useJob';
@@ -90,18 +85,18 @@ export function BatchTab({ health, samples }: Props) {
   const showJob = job !== null && (jobActive || view === 'job' || result === null);
 
   // With errors, still show the samples we can read, so a missing voice can be uploaded.
-  const panelSpeakers: BatchSpeaker[] = useMemo(() => {
+  const panelScenes: BatchScene[] = useMemo(() => {
     if (showJob && job) {
-      return job.speakers.map((sp) => ({
-        speaker: sp.speaker,
+      return job.scenes.map((sp) => ({
+        scene: sp.scene,
         description: sp.description,
-        sample: sp.sample,
+        speaker: sp.speaker,
         seed: sp.seed,
         scripts: [],
       }));
     }
     if (result === null) return [];
-    return result.ok ? (result.speakers ?? []) : partialSpeakers(validated ?? '');
+    return result.ok ? (result.scenes ?? []) : partialScenes(validated ?? '');
   }, [showJob, job, result, validated]);
 
   const validate = (t: string) => {
@@ -122,7 +117,7 @@ export function BatchTab({ health, samples }: Props) {
 
   useEffect(() => {
     if (validated !== null) void samples.refresh();
-    // Only when a new JSON is validated, so the sample statuses are fresh.
+    // Only when a new JSON is validated, so the speaker statuses are fresh.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [validated]);
 
@@ -181,8 +176,8 @@ export function BatchTab({ health, samples }: Props) {
       <section className="card">
         <h2 className="card__title">Batch JSON</h2>
         <p className="muted">
-          Paste or upload the batch: an array of speakers, each with a sample and scripts. Comments
-          (<code>//</code>, <code>/* */</code>) and trailing commas are allowed.
+          Paste or upload the batch: an array of scenes, each with a speaker (voice) and scripts.
+          Comments (<code>//</code>, <code>/* */</code>) and trailing commas are allowed.
         </p>
         <label className="field">
           <span className="field__label">JSON</span>
@@ -193,7 +188,7 @@ export function BatchTab({ health, samples }: Props) {
             value={text}
             onChange={(e) => setText(e.target.value)}
             placeholder={
-              '[\n  {\n    "speaker": "male",\n    "sample": "voice_1",\n    "scripts": [ { "text": "សួស្ដី", "output": "m_0001.wav" } ]\n  }\n]'
+              '[\n  {\n    "scene": "male",\n    "speaker": "voice_1",\n    "scripts": [ { "text": "សួស្ដី", "output": "m_0001.wav" } ]\n  }\n]'
             }
           />
           <span className={`field__hint${tooBig ? ' field__hint--error' : ''}`}>
@@ -248,20 +243,16 @@ export function BatchTab({ health, samples }: Props) {
             <ProblemList kind="warning" items={result.warnings} />
             {result.ok && (
               <p className="ok-text">
-                ✓ Valid: {result.speakers?.length} speaker{result.speakers?.length === 1 ? '' : 's'}
-                , {result.script_count} script{result.script_count === 1 ? '' : 's'}.
+                ✓ Valid: {result.scenes?.length} scene{result.scenes?.length === 1 ? '' : 's'},{' '}
+                {result.script_count} script{result.script_count === 1 ? '' : 's'}.
               </p>
             )}
           </>
         )}
       </section>
 
-      {panelSpeakers.length > 0 && (
-        <SamplesPanel
-          speakers={panelSpeakers}
-          samples={samples}
-          maxUploadMb={limits.max_upload_mb}
-        />
+      {panelScenes.length > 0 && (
+        <SpeakersPanel scenes={panelScenes} samples={samples} maxUploadMb={limits.max_upload_mb} />
       )}
       <section className="card">
         <div className="actions">
@@ -303,7 +294,7 @@ export function BatchTab({ health, samples }: Props) {
               </button>
             )}
             <span className="muted small">
-              Folders per speaker + manifest.json
+              Folders per scene + manifest.json
               {jobActive && job.counts.done > 0 && ' · has the files finished so far'}
             </span>
           </div>
@@ -328,12 +319,12 @@ export function BatchTab({ health, samples }: Props) {
 
       {showJob && job ? (
         <ResultsTable
-          speakers={fromJob(job)}
+          scenes={fromJob(job)}
           jobId={job.job_id}
           onRegenerate={(o) => void jobState.regenerate(o)}
         />
       ) : (
-        result?.ok && result.speakers && <ResultsTable speakers={fromBatch(result.speakers)} />
+        result?.ok && result.scenes && <ResultsTable scenes={fromBatch(result.scenes)} />
       )}
     </>
   );

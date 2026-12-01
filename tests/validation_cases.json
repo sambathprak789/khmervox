@@ -1,16 +1,16 @@
 [
   {
-    "name": "example file (JSONC), samples not uploaded: descriptions are used",
-    "input": "// KhmerVox batch example (JSONC: comments and trailing commas are allowed).\n// Each speaker gets a folder in the ZIP (male/, female/).\n[\n  {\n    \"speaker\": \"male\",\n    \"description\": \"សម្លេងបុរស អាយុ ២៥-៣០ ឆ្នាំ\", // used when \"voice_1\" has no uploaded audio\n    \"sample\": \"voice_1\", // the id of an uploaded reference voice\n    \"seed\": 42, // optional: voice design seed\n    \"scripts\": [\n      { \"text\": \"សួស្ដី ខ្ញុំឈ្មោះ មករា\", \"output\": \"m_0001.wav\" },\n      { \"text\": \"តើអ្នកសុខសប្បាយទេ?\", \"output\": \"m_0002.wav\" },\n    ],\n  },\n  {\n    \"speaker\": \"female\",\n    \"description\": \"សម្លេងស្រី អាយុ ៣០-៣៥ ឆ្នាំ\",\n    \"sample\": \"voice_2\",\n    \"scripts\": [\n      /* \"output\" is the file name and must be unique in the whole batch */\n      { \"text\": \"សួស្ដី ខ្ញុំឈ្មោះ ជាតា\", \"output\": \"f_0001.wav\" },\n    ],\n  },\n]\n",
+    "name": "example file (JSONC), speakers not uploaded: descriptions are used",
+    "input": "// KhmerVox batch example (JSONC: comments and trailing commas are allowed).\n// Each scene gets a folder in the ZIP (male/, female/).\n[\n  {\n    \"scene\": \"male\",\n    \"description\": \"សម្លេងបុរស អាយុ ២៥-៣០ ឆ្នាំ\", // used when \"voice_1\" has no uploaded audio\n    \"speaker\": \"voice_1\", // the id of an uploaded reference voice\n    \"seed\": 42, // optional: voice design seed\n    \"scripts\": [\n      { \"text\": \"សួស្ដី ខ្ញុំឈ្មោះ មករា\", \"output\": \"m_0001.wav\" },\n      { \"text\": \"តើអ្នកសុខសប្បាយទេ?\", \"output\": \"m_0002.wav\" },\n    ],\n  },\n  {\n    \"scene\": \"female\",\n    \"description\": \"សម្លេងស្រី អាយុ ៣០-៣៥ ឆ្នាំ\",\n    \"speaker\": \"voice_2\",\n    \"scripts\": [\n      /* \"output\" is the file name and must be unique in the whole batch */\n      { \"text\": \"សួស្ដី ខ្ញុំឈ្មោះ ជាតា\", \"output\": \"f_0001.wav\" },\n    ],\n  },\n]\n",
     "samples_with_audio": [],
     "errors": [],
     "warnings": [],
     "ok": true,
-    "speakers": [
+    "scenes": [
       {
-        "speaker": "male",
+        "scene": "male",
         "description": "សម្លេងបុរស អាយុ ២៥-៣០ ឆ្នាំ",
-        "sample": "voice_1",
+        "speaker": "voice_1",
         "seed": 42,
         "scripts": [
           {
@@ -24,9 +24,9 @@
         ]
       },
       {
-        "speaker": "female",
+        "scene": "female",
         "description": "សម្លេងស្រី អាយុ ៣០-៣៥ ឆ្នាំ",
-        "sample": "voice_2",
+        "speaker": "voice_2",
         "seed": null,
         "scripts": [
           {
@@ -38,8 +38,8 @@
     ]
   },
   {
-    "name": "example file with uploaded samples",
-    "input": "// KhmerVox batch example (JSONC: comments and trailing commas are allowed).\n// Each speaker gets a folder in the ZIP (male/, female/).\n[\n  {\n    \"speaker\": \"male\",\n    \"description\": \"សម្លេងបុរស អាយុ ២៥-៣០ ឆ្នាំ\", // used when \"voice_1\" has no uploaded audio\n    \"sample\": \"voice_1\", // the id of an uploaded reference voice\n    \"seed\": 42, // optional: voice design seed\n    \"scripts\": [\n      { \"text\": \"សួស្ដី ខ្ញុំឈ្មោះ មករា\", \"output\": \"m_0001.wav\" },\n      { \"text\": \"តើអ្នកសុខសប្បាយទេ?\", \"output\": \"m_0002.wav\" },\n    ],\n  },\n  {\n    \"speaker\": \"female\",\n    \"description\": \"សម្លេងស្រី អាយុ ៣០-៣៥ ឆ្នាំ\",\n    \"sample\": \"voice_2\",\n    \"scripts\": [\n      /* \"output\" is the file name and must be unique in the whole batch */\n      { \"text\": \"សួស្ដី ខ្ញុំឈ្មោះ ជាតា\", \"output\": \"f_0001.wav\" },\n    ],\n  },\n]\n",
+    "name": "example file with uploaded speakers",
+    "input": "// KhmerVox batch example (JSONC: comments and trailing commas are allowed).\n// Each scene gets a folder in the ZIP (male/, female/).\n[\n  {\n    \"scene\": \"male\",\n    \"description\": \"សម្លេងបុរស អាយុ ២៥-៣០ ឆ្នាំ\", // used when \"voice_1\" has no uploaded audio\n    \"speaker\": \"voice_1\", // the id of an uploaded reference voice\n    \"seed\": 42, // optional: voice design seed\n    \"scripts\": [\n      { \"text\": \"សួស្ដី ខ្ញុំឈ្មោះ មករា\", \"output\": \"m_0001.wav\" },\n      { \"text\": \"តើអ្នកសុខសប្បាយទេ?\", \"output\": \"m_0002.wav\" },\n    ],\n  },\n  {\n    \"scene\": \"female\",\n    \"description\": \"សម្លេងស្រី អាយុ ៣០-៣៥ ឆ្នាំ\",\n    \"speaker\": \"voice_2\",\n    \"scripts\": [\n      /* \"output\" is the file name and must be unique in the whole batch */\n      { \"text\": \"សួស្ដី ខ្ញុំឈ្មោះ ជាតា\", \"output\": \"f_0001.wav\" },\n    ],\n  },\n]\n",
     "samples_with_audio": [
       "voice_1",
       "voice_2"
@@ -47,11 +47,11 @@
     "errors": [],
     "warnings": [],
     "ok": true,
-    "speakers": [
+    "scenes": [
       {
-        "speaker": "male",
+        "scene": "male",
         "description": "សម្លេងបុរស អាយុ ២៥-៣០ ឆ្នាំ",
-        "sample": "voice_1",
+        "speaker": "voice_1",
         "seed": 42,
         "scripts": [
           {
@@ -65,9 +65,9 @@
         ]
       },
       {
-        "speaker": "female",
+        "scene": "female",
         "description": "សម្លេងស្រី អាយុ ៣០-៣៥ ឆ្នាំ",
-        "sample": "voice_2",
+        "speaker": "voice_2",
         "seed": null,
         "scripts": [
           {
@@ -80,16 +80,16 @@
   },
   {
     "name": "comments and trailing commas",
-    "input": "// top\n[ /* a */ {\"speaker\":\"m\", // x\n \"description\":\"d\", \"scripts\":[{\"text\":\"a // not a comment\",\"output\":\"a.wav\",},],}, ]",
+    "input": "// top\n[ /* a */ {\"scene\":\"m\", // x\n \"description\":\"d\", \"scripts\":[{\"text\":\"a // not a comment\",\"output\":\"a.wav\",},],}, ]",
     "samples_with_audio": [],
     "errors": [],
     "warnings": [],
     "ok": true,
-    "speakers": [
+    "scenes": [
       {
-        "speaker": "m",
+        "scene": "m",
         "description": "d",
-        "sample": null,
+        "speaker": null,
         "seed": null,
         "scripts": [
           {
@@ -102,16 +102,16 @@
   },
   {
     "name": "slashes and quotes inside strings are kept",
-    "input": "[{\"speaker\":\"m\",\"description\":\"x /* y */ \\\"q\\\" //z\",\"scripts\":[{\"text\":\"http://x.y/*z*/\",\"output\":\"a.wav\"}]}]",
+    "input": "[{\"scene\":\"m\",\"description\":\"x /* y */ \\\"q\\\" //z\",\"scripts\":[{\"text\":\"http://x.y/*z*/\",\"output\":\"a.wav\"}]}]",
     "samples_with_audio": [],
     "errors": [],
     "warnings": [],
     "ok": true,
-    "speakers": [
+    "scenes": [
       {
-        "speaker": "m",
+        "scene": "m",
         "description": "x /* y */ \"q\" //z",
-        "sample": null,
+        "speaker": null,
         "seed": null,
         "scripts": [
           {
@@ -124,16 +124,16 @@
   },
   {
     "name": "BOM at start",
-    "input": "﻿[{\"speaker\":\"m\",\"description\":\"d\",\"scripts\":[{\"text\":\"a\",\"output\":\"a.wav\"}]}]",
+    "input": "﻿[{\"scene\":\"m\",\"description\":\"d\",\"scripts\":[{\"text\":\"a\",\"output\":\"a.wav\"}]}]",
     "samples_with_audio": [],
     "errors": [],
     "warnings": [],
     "ok": true,
-    "speakers": [
+    "scenes": [
       {
-        "speaker": "m",
+        "scene": "m",
         "description": "d",
-        "sample": null,
+        "speaker": null,
         "seed": null,
         "scripts": [
           {
@@ -146,7 +146,7 @@
   },
   {
     "name": "broken JSON",
-    "input": "[{\"speaker\": \"m\", }",
+    "input": "[{\"scene\": \"m\", }",
     "samples_with_audio": [],
     "error_prefix": "Invalid JSON",
     "warnings": [],
@@ -154,10 +154,10 @@
   },
   {
     "name": "not an array",
-    "input": "{\n \"speaker\": \"male\"\n}",
+    "input": "{\n \"scene\": \"male\"\n}",
     "samples_with_audio": [],
     "errors": [
-      "The JSON must be an array of speakers: [ { \"speaker\": ..., \"scripts\": [...] } ]"
+      "The JSON must be an array of scenes: [ { \"scene\": ..., \"scripts\": [...] } ]"
     ],
     "warnings": [],
     "ok": false
@@ -167,58 +167,79 @@
     "input": "[]",
     "samples_with_audio": [],
     "errors": [
-      "The array is empty: add at least one speaker"
+      "The array is empty: add at least one scene"
     ],
     "warnings": [],
     "ok": false
   },
   {
-    "name": "speaker not an object",
+    "name": "scene not an object",
     "input": "[\n \"male\"\n]",
     "samples_with_audio": [],
     "errors": [
-      "speaker #1: must be an object"
+      "scene #1: must be an object"
     ],
     "warnings": [],
     "ok": false
   },
   {
-    "name": "missing speaker and scripts",
+    "name": "missing scene and scripts",
     "input": "[\n {\n  \"description\": \"d\"\n }\n]",
     "samples_with_audio": [],
     "errors": [
-      "speaker #1: \"speaker\" is missing",
-      "speaker #1: \"scripts\" is missing"
+      "scene #1: \"scene\" is missing",
+      "scene #1: \"scripts\" is missing"
     ],
     "warnings": [],
     "ok": false
   },
   {
-    "name": "speaker name rules",
-    "input": "[\n {\n  \"speaker\": \"ma le\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"a\",\n    \"output\": \"s0.wav\"\n   }\n  ]\n },\n {\n  \"speaker\": \"\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"a\",\n    \"output\": \"s1.wav\"\n   }\n  ]\n },\n {\n  \"speaker\": 5,\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"a\",\n    \"output\": \"s2.wav\"\n   }\n  ]\n },\n {\n  \"speaker\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"a\",\n    \"output\": \"s3.wav\"\n   }\n  ]\n },\n {\n  \"speaker\": \"ok-Name_1\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"a\",\n    \"output\": \"s4.wav\"\n   }\n  ]\n }\n]",
+    "name": "old format is reported",
+    "input": "[\n {\n  \"speaker\": \"male\",\n  \"sample\": \"voice_1\",\n  \"scripts\": []\n },\n {\n  \"scene\": \"x\",\n  \"sample\": \"v\",\n  \"scripts\": []\n }\n]",
     "samples_with_audio": [],
     "errors": [
-      "ma le: \"speaker\" may only use letters, digits, _ or - (it is a folder name)",
-      "speaker #2: \"speaker\" is empty",
-      "speaker #3: \"speaker\" must be text",
-      "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx: \"speaker\" is longer than 64 characters"
+      "male: old format: rename \"speaker\" to \"scene\" and \"sample\" to \"speaker\"",
+      "x: old format: rename \"speaker\" to \"scene\" and \"sample\" to \"speaker\""
     ],
     "warnings": [],
     "ok": false
   },
   {
-    "name": "duplicate speaker (ignores case)",
-    "input": "[\n {\n  \"speaker\": \"male\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"សួស្ដី\",\n    \"output\": \"m_0001.wav\"\n   }\n  ]\n },\n {\n  \"speaker\": \"Male\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"a\",\n    \"output\": \"m_0002.wav\"\n   }\n  ]\n }\n]",
+    "name": "old key without sample: hint",
+    "input": "[\n {\n  \"speaker\": \"kid\",\n  \"description\": \"d\",\n  \"scripts\": [\n   {\n    \"text\": \"a\",\n    \"output\": \"a.wav\"\n   }\n  ]\n }\n]",
     "samples_with_audio": [],
     "errors": [
-      "Male: duplicate speaker name (also speaker #1)"
+      "scene #1: \"scene\" is missing (the old \"speaker\" key is now \"scene\"; \"speaker\" is the voice id)"
+    ],
+    "warnings": [],
+    "ok": false
+  },
+  {
+    "name": "scene name rules",
+    "input": "[\n {\n  \"scene\": \"ma le\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"a\",\n    \"output\": \"s0.wav\"\n   }\n  ]\n },\n {\n  \"scene\": \"\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"a\",\n    \"output\": \"s1.wav\"\n   }\n  ]\n },\n {\n  \"scene\": 5,\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"a\",\n    \"output\": \"s2.wav\"\n   }\n  ]\n },\n {\n  \"scene\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"a\",\n    \"output\": \"s3.wav\"\n   }\n  ]\n },\n {\n  \"scene\": \"ok-Name_1\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"a\",\n    \"output\": \"s4.wav\"\n   }\n  ]\n }\n]",
+    "samples_with_audio": [],
+    "errors": [
+      "ma le: \"scene\" may only use letters, digits, _ or - (it is a folder name)",
+      "scene #2: \"scene\" is empty",
+      "scene #3: \"scene\" must be text",
+      "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx: \"scene\" is longer than 64 characters"
+    ],
+    "warnings": [],
+    "ok": false
+  },
+  {
+    "name": "duplicate scene (ignores case)",
+    "input": "[\n {\n  \"scene\": \"male\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"សួស្ដី\",\n    \"output\": \"m_0001.wav\"\n   }\n  ]\n },\n {\n  \"scene\": \"Male\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"a\",\n    \"output\": \"m_0002.wav\"\n   }\n  ]\n }\n]",
+    "samples_with_audio": [],
+    "errors": [
+      "Male: duplicate scene name (also scene #1)"
     ],
     "warnings": [],
     "ok": false
   },
   {
     "name": "scripts must be a non-empty list",
-    "input": "[\n {\n  \"speaker\": \"male\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": []\n },\n {\n  \"speaker\": \"b\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": \"x\"\n }\n]",
+    "input": "[\n {\n  \"scene\": \"male\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": []\n },\n {\n  \"scene\": \"b\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": \"x\"\n }\n]",
     "samples_with_audio": [],
     "errors": [
       "male: \"scripts\" is empty",
@@ -228,50 +249,50 @@
     "ok": false
   },
   {
-    "name": "sample rules",
-    "input": "[\n {\n  \"speaker\": \"male\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"សួស្ដី\",\n    \"output\": \"m_0001.wav\"\n   }\n  ],\n  \"sample\": \"voice 1\"\n },\n {\n  \"speaker\": \"b\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"a\",\n    \"output\": \"b.wav\"\n   }\n  ],\n  \"sample\": 3\n }\n]",
+    "name": "speaker rules",
+    "input": "[\n {\n  \"scene\": \"male\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"សួស្ដី\",\n    \"output\": \"m_0001.wav\"\n   }\n  ],\n  \"speaker\": \"voice 1\"\n },\n {\n  \"scene\": \"b\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"a\",\n    \"output\": \"b.wav\"\n   }\n  ],\n  \"speaker\": 3\n }\n]",
     "samples_with_audio": [],
     "errors": [
-      "male: \"sample\" may only use letters, digits, _ or - (max 64 characters)",
-      "b: \"sample\" must be text"
+      "male: \"speaker\" may only use letters, digits, _ or - (max 64 characters)",
+      "b: \"speaker\" must be text"
     ],
     "warnings": [],
     "ok": false
   },
   {
-    "name": "no voice: no sample and no description",
-    "input": "[\n {\n  \"speaker\": \"male\",\n  \"description\": \"  \",\n  \"scripts\": [\n   {\n    \"text\": \"សួស្ដី\",\n    \"output\": \"m_0001.wav\"\n   }\n  ]\n }\n]",
+    "name": "no voice: no speaker and no description",
+    "input": "[\n {\n  \"scene\": \"male\",\n  \"description\": \"  \",\n  \"scripts\": [\n   {\n    \"text\": \"សួស្ដី\",\n    \"output\": \"m_0001.wav\"\n   }\n  ]\n }\n]",
     "samples_with_audio": [],
     "errors": [
-      "male: no voice: add a \"sample\" with uploaded audio, or a \"description\""
+      "male: no voice: add a \"speaker\" with uploaded audio, or a \"description\""
     ],
     "warnings": [],
     "ok": false
   },
   {
-    "name": "no voice: sample without audio and no description",
-    "input": "[\n {\n  \"speaker\": \"male\",\n  \"description\": null,\n  \"scripts\": [\n   {\n    \"text\": \"សួស្ដី\",\n    \"output\": \"m_0001.wav\"\n   }\n  ],\n  \"sample\": \"voice_9\"\n }\n]",
+    "name": "no voice: speaker without audio and no description",
+    "input": "[\n {\n  \"scene\": \"male\",\n  \"description\": null,\n  \"scripts\": [\n   {\n    \"text\": \"សួស្ដី\",\n    \"output\": \"m_0001.wav\"\n   }\n  ],\n  \"speaker\": \"voice_9\"\n }\n]",
     "samples_with_audio": [],
     "errors": [
-      "male: no voice: sample \"voice_9\" has no uploaded audio and there is no description"
+      "male: no voice: speaker \"voice_9\" has no uploaded audio and there is no description"
     ],
     "warnings": [],
     "ok": false
   },
   {
-    "name": "sample with audio and no description is fine",
-    "input": "[\n {\n  \"speaker\": \"male\",\n  \"description\": null,\n  \"scripts\": [\n   {\n    \"text\": \"សួស្ដី\",\n    \"output\": \"m_0001.wav\"\n   }\n  ],\n  \"sample\": \"voice_9\"\n }\n]",
+    "name": "speaker with audio and no description is fine",
+    "input": "[\n {\n  \"scene\": \"male\",\n  \"description\": null,\n  \"scripts\": [\n   {\n    \"text\": \"សួស្ដី\",\n    \"output\": \"m_0001.wav\"\n   }\n  ],\n  \"speaker\": \"voice_9\"\n }\n]",
     "samples_with_audio": [
       "voice_9"
     ],
     "errors": [],
     "warnings": [],
     "ok": true,
-    "speakers": [
+    "scenes": [
       {
-        "speaker": "male",
+        "scene": "male",
         "description": null,
-        "sample": "voice_9",
+        "speaker": "voice_9",
         "seed": null,
         "scripts": [
           {
@@ -283,17 +304,17 @@
     ]
   },
   {
-    "name": "empty sample string counts as no sample",
-    "input": "[\n {\n  \"speaker\": \"male\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"សួស្ដី\",\n    \"output\": \"m_0001.wav\"\n   }\n  ],\n  \"sample\": \"  \"\n }\n]",
+    "name": "empty speaker string counts as no speaker",
+    "input": "[\n {\n  \"scene\": \"male\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"សួស្ដី\",\n    \"output\": \"m_0001.wav\"\n   }\n  ],\n  \"speaker\": \"  \"\n }\n]",
     "samples_with_audio": [],
     "errors": [],
     "warnings": [],
     "ok": true,
-    "speakers": [
+    "scenes": [
       {
-        "speaker": "male",
+        "scene": "male",
         "description": "សម្លេងបុរស",
-        "sample": null,
+        "speaker": null,
         "seed": null,
         "scripts": [
           {
@@ -306,7 +327,7 @@
   },
   {
     "name": "description too long",
-    "input": "[\n {\n  \"speaker\": \"male\",\n  \"description\": \"កកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកក\",\n  \"scripts\": [\n   {\n    \"text\": \"សួស្ដី\",\n    \"output\": \"m_0001.wav\"\n   }\n  ]\n }\n]",
+    "input": "[\n {\n  \"scene\": \"male\",\n  \"description\": \"កកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកក\",\n  \"scripts\": [\n   {\n    \"text\": \"សួស្ដី\",\n    \"output\": \"m_0001.wav\"\n   }\n  ]\n }\n]",
     "samples_with_audio": [],
     "errors": [
       "male: \"description\" is too long (301 characters, max 300)"
@@ -316,18 +337,18 @@
   },
   {
     "name": "description must be text",
-    "input": "[\n {\n  \"speaker\": \"male\",\n  \"description\": [\n   \"a\"\n  ],\n  \"scripts\": [\n   {\n    \"text\": \"សួស្ដី\",\n    \"output\": \"m_0001.wav\"\n   }\n  ]\n }\n]",
+    "input": "[\n {\n  \"scene\": \"male\",\n  \"description\": [\n   \"a\"\n  ],\n  \"scripts\": [\n   {\n    \"text\": \"សួស្ដី\",\n    \"output\": \"m_0001.wav\"\n   }\n  ]\n }\n]",
     "samples_with_audio": [],
     "errors": [
       "male: \"description\" must be text",
-      "male: no voice: add a \"sample\" with uploaded audio, or a \"description\""
+      "male: no voice: add a \"speaker\" with uploaded audio, or a \"description\""
     ],
     "warnings": [],
     "ok": false
   },
   {
     "name": "seed rules",
-    "input": "[\n {\n  \"speaker\": \"male\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"សួស្ដី\",\n    \"output\": \"m_0001.wav\"\n   }\n  ],\n  \"seed\": -1\n },\n {\n  \"speaker\": \"b\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"a\",\n    \"output\": \"b.wav\"\n   }\n  ],\n  \"seed\": 1.5\n },\n {\n  \"speaker\": \"c\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"a\",\n    \"output\": \"c.wav\"\n   }\n  ],\n  \"seed\": \"42\"\n },\n {\n  \"speaker\": \"d\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"a\",\n    \"output\": \"d.wav\"\n   }\n  ],\n  \"seed\": 2147483648\n },\n {\n  \"speaker\": \"e\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"a\",\n    \"output\": \"e.wav\"\n   }\n  ],\n  \"seed\": true\n }\n]",
+    "input": "[\n {\n  \"scene\": \"male\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"សួស្ដី\",\n    \"output\": \"m_0001.wav\"\n   }\n  ],\n  \"seed\": -1\n },\n {\n  \"scene\": \"b\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"a\",\n    \"output\": \"b.wav\"\n   }\n  ],\n  \"seed\": 1.5\n },\n {\n  \"scene\": \"c\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"a\",\n    \"output\": \"c.wav\"\n   }\n  ],\n  \"seed\": \"42\"\n },\n {\n  \"scene\": \"d\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"a\",\n    \"output\": \"d.wav\"\n   }\n  ],\n  \"seed\": 2147483648\n },\n {\n  \"scene\": \"e\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"a\",\n    \"output\": \"e.wav\"\n   }\n  ],\n  \"seed\": true\n }\n]",
     "samples_with_audio": [],
     "errors": [
       "male: \"seed\" must be a whole number from 0 to 2147483647",
@@ -341,16 +362,16 @@
   },
   {
     "name": "seed 0, max and 42.0 are fine",
-    "input": "[\n {\n  \"speaker\": \"male\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"សួស្ដី\",\n    \"output\": \"m_0001.wav\"\n   }\n  ],\n  \"seed\": 0\n },\n {\n  \"speaker\": \"b\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"a\",\n    \"output\": \"b.wav\"\n   }\n  ],\n  \"seed\": 2147483647\n }\n]",
+    "input": "[\n {\n  \"scene\": \"male\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"សួស្ដី\",\n    \"output\": \"m_0001.wav\"\n   }\n  ],\n  \"seed\": 0\n },\n {\n  \"scene\": \"b\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"a\",\n    \"output\": \"b.wav\"\n   }\n  ],\n  \"seed\": 2147483647\n }\n]",
     "samples_with_audio": [],
     "errors": [],
     "warnings": [],
     "ok": true,
-    "speakers": [
+    "scenes": [
       {
-        "speaker": "male",
+        "scene": "male",
         "description": "សម្លេងបុរស",
-        "sample": null,
+        "speaker": null,
         "seed": 0,
         "scripts": [
           {
@@ -360,9 +381,9 @@
         ]
       },
       {
-        "speaker": "b",
+        "scene": "b",
         "description": "សម្លេងបុរស",
-        "sample": null,
+        "speaker": null,
         "seed": 2147483647,
         "scripts": [
           {
@@ -375,16 +396,16 @@
   },
   {
     "name": "seed written as 42.0",
-    "input": "[{\"speaker\":\"m\",\"description\":\"d\",\"seed\":42.0,\"scripts\":[{\"text\":\"a\",\"output\":\"a.wav\"}]}]",
+    "input": "[{\"scene\":\"m\",\"description\":\"d\",\"seed\":42.0,\"scripts\":[{\"text\":\"a\",\"output\":\"a.wav\"}]}]",
     "samples_with_audio": [],
     "errors": [],
     "warnings": [],
     "ok": true,
-    "speakers": [
+    "scenes": [
       {
-        "speaker": "m",
+        "scene": "m",
         "description": "d",
-        "sample": null,
+        "speaker": null,
         "seed": 42,
         "scripts": [
           {
@@ -397,7 +418,7 @@
   },
   {
     "name": "script rules: text",
-    "input": "[\n {\n  \"speaker\": \"male\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"output\": \"a.wav\"\n   },\n   {\n    \"text\": 5,\n    \"output\": \"b.wav\"\n   },\n   {\n    \"text\": \"  \",\n    \"output\": \"c.wav\"\n   },\n   {\n    \"text\": \"កកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកក\",\n    \"output\": \"d.wav\"\n   },\n   \"x\"\n  ]\n }\n]",
+    "input": "[\n {\n  \"scene\": \"male\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"output\": \"a.wav\"\n   },\n   {\n    \"text\": 5,\n    \"output\": \"b.wav\"\n   },\n   {\n    \"text\": \"  \",\n    \"output\": \"c.wav\"\n   },\n   {\n    \"text\": \"កកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកក\",\n    \"output\": \"d.wav\"\n   },\n   \"x\"\n  ]\n }\n]",
     "samples_with_audio": [],
     "errors": [
       "male › script 1 (a.wav): \"text\" is missing",
@@ -411,17 +432,17 @@
   },
   {
     "name": "text limit uses code points (Khmer)",
-    "input": "[\n {\n  \"speaker\": \"male\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"សួស្ដី\",\n    \"output\": \"a.wav\"\n   }\n  ]\n }\n]",
+    "input": "[\n {\n  \"scene\": \"male\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"សួស្ដី\",\n    \"output\": \"a.wav\"\n   }\n  ]\n }\n]",
     "samples_with_audio": [],
     "max_text_chars": 6,
     "errors": [],
     "warnings": [],
     "ok": true,
-    "speakers": [
+    "scenes": [
       {
-        "speaker": "male",
+        "scene": "male",
         "description": "សម្លេងបុរស",
-        "sample": null,
+        "speaker": null,
         "seed": null,
         "scripts": [
           {
@@ -434,7 +455,7 @@
   },
   {
     "name": "text over a custom limit",
-    "input": "[\n {\n  \"speaker\": \"male\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"សួស្ដីក\",\n    \"output\": \"a.wav\"\n   }\n  ]\n }\n]",
+    "input": "[\n {\n  \"scene\": \"male\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"សួស្ដីក\",\n    \"output\": \"a.wav\"\n   }\n  ]\n }\n]",
     "samples_with_audio": [],
     "max_text_chars": 6,
     "errors": [
@@ -445,7 +466,7 @@
   },
   {
     "name": "script rules: output",
-    "input": "[\n {\n  \"speaker\": \"male\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"a\"\n   },\n   {\n    \"text\": \"a\",\n    \"output\": 7\n   },\n   {\n    \"text\": \"a\",\n    \"output\": \"\"\n   },\n   {\n    \"text\": \"a\",\n    \"output\": \"x/y.wav\"\n   },\n   {\n    \"text\": \"a\",\n    \"output\": \"..\\\\\\\\x.wav\"\n   },\n   {\n    \"text\": \"a\",\n    \"output\": \"a..b.wav\"\n   },\n   {\n    \"text\": \"a\",\n    \"output\": \"a.mp3\"\n   },\n   {\n    \"text\": \"a\",\n    \"output\": \".wav\"\n   },\n   {\n    \"text\": \"a\",\n    \"output\": \"a b.wav\"\n   },\n   {\n    \"text\": \"a\",\n    \"output\": \"ក.wav\"\n   },\n   {\n    \"text\": \"a\",\n    \"output\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.wav\"\n   }\n  ]\n }\n]",
+    "input": "[\n {\n  \"scene\": \"male\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"a\"\n   },\n   {\n    \"text\": \"a\",\n    \"output\": 7\n   },\n   {\n    \"text\": \"a\",\n    \"output\": \"\"\n   },\n   {\n    \"text\": \"a\",\n    \"output\": \"x/y.wav\"\n   },\n   {\n    \"text\": \"a\",\n    \"output\": \"..\\\\\\\\x.wav\"\n   },\n   {\n    \"text\": \"a\",\n    \"output\": \"a..b.wav\"\n   },\n   {\n    \"text\": \"a\",\n    \"output\": \"a.mp3\"\n   },\n   {\n    \"text\": \"a\",\n    \"output\": \".wav\"\n   },\n   {\n    \"text\": \"a\",\n    \"output\": \"a b.wav\"\n   },\n   {\n    \"text\": \"a\",\n    \"output\": \"ក.wav\"\n   },\n   {\n    \"text\": \"a\",\n    \"output\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.wav\"\n   }\n  ]\n }\n]",
     "samples_with_audio": [],
     "errors": [
       "male › script 1: \"output\" is missing",
@@ -465,16 +486,16 @@
   },
   {
     "name": "output .WAV upper case is fine",
-    "input": "[\n {\n  \"speaker\": \"male\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"a\",\n    \"output\": \"A_01.WAV\"\n   }\n  ]\n }\n]",
+    "input": "[\n {\n  \"scene\": \"male\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"a\",\n    \"output\": \"A_01.WAV\"\n   }\n  ]\n }\n]",
     "samples_with_audio": [],
     "errors": [],
     "warnings": [],
     "ok": true,
-    "speakers": [
+    "scenes": [
       {
-        "speaker": "male",
+        "scene": "male",
         "description": "សម្លេងបុរស",
-        "sample": null,
+        "speaker": null,
         "seed": null,
         "scripts": [
           {
@@ -486,8 +507,8 @@
     ]
   },
   {
-    "name": "duplicate output across speakers (ignores case)",
-    "input": "[\n {\n  \"speaker\": \"male\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"សួស្ដី\",\n    \"output\": \"m_0001.wav\"\n   }\n  ]\n },\n {\n  \"speaker\": \"female\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"b\",\n    \"output\": \"M_0001.wav\"\n   }\n  ]\n }\n]",
+    "name": "duplicate output across scenes (ignores case)",
+    "input": "[\n {\n  \"scene\": \"male\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"សួស្ដី\",\n    \"output\": \"m_0001.wav\"\n   }\n  ]\n },\n {\n  \"scene\": \"female\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"b\",\n    \"output\": \"M_0001.wav\"\n   }\n  ]\n }\n]",
     "samples_with_audio": [],
     "errors": [
       "female › script 1 (M_0001.wav): duplicate output (also male › script 1 (m_0001.wav))"
@@ -497,7 +518,7 @@
   },
   {
     "name": "unknown fields are warnings",
-    "input": "[\n {\n  \"speaker\": \"male\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"a\",\n    \"output\": \"a.wav\",\n    \"lang\": \"km\"\n   }\n  ],\n  \"extra\": 1\n }\n]",
+    "input": "[\n {\n  \"scene\": \"male\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"a\",\n    \"output\": \"a.wav\",\n    \"lang\": \"km\"\n   }\n  ],\n  \"extra\": 1\n }\n]",
     "samples_with_audio": [],
     "errors": [],
     "warnings": [
@@ -505,11 +526,11 @@
       "male › script 1 (a.wav): unknown field \"lang\" (ignored)"
     ],
     "ok": true,
-    "speakers": [
+    "scenes": [
       {
-        "speaker": "male",
+        "scene": "male",
         "description": "សម្លេងបុរស",
-        "sample": null,
+        "speaker": null,
         "seed": null,
         "scripts": [
           {
@@ -522,7 +543,7 @@
   },
   {
     "name": "too many scripts",
-    "input": "[\n {\n  \"speaker\": \"male\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"a\",\n    \"output\": \"a0.wav\"\n   },\n   {\n    \"text\": \"a\",\n    \"output\": \"a1.wav\"\n   },\n   {\n    \"text\": \"a\",\n    \"output\": \"a2.wav\"\n   },\n   {\n    \"text\": \"a\",\n    \"output\": \"a3.wav\"\n   }\n  ]\n }\n]",
+    "input": "[\n {\n  \"scene\": \"male\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"a\",\n    \"output\": \"a0.wav\"\n   },\n   {\n    \"text\": \"a\",\n    \"output\": \"a1.wav\"\n   },\n   {\n    \"text\": \"a\",\n    \"output\": \"a2.wav\"\n   },\n   {\n    \"text\": \"a\",\n    \"output\": \"a3.wav\"\n   }\n  ]\n }\n]",
     "samples_with_audio": [],
     "max_scripts": 3,
     "errors": [
@@ -533,16 +554,16 @@
   },
   {
     "name": "text is trimmed in the normalized batch",
-    "input": "[\n {\n  \"speaker\": \"male\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"  សួស្ដី \\n\",\n    \"output\": \"a.wav\"\n   }\n  ]\n }\n]",
+    "input": "[\n {\n  \"scene\": \"male\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"  សួស្ដី \\n\",\n    \"output\": \"a.wav\"\n   }\n  ]\n }\n]",
     "samples_with_audio": [],
     "errors": [],
     "warnings": [],
     "ok": true,
-    "speakers": [
+    "scenes": [
       {
-        "speaker": "male",
+        "scene": "male",
         "description": "សម្លេងបុរស",
-        "sample": null,
+        "speaker": null,
         "seed": null,
         "scripts": [
           {

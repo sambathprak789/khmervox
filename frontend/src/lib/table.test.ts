@@ -5,9 +5,9 @@ describe('fromBatch', () => {
   it('shows a validated batch as all pending', () => {
     const [sp] = fromBatch([
       {
-        speaker: 'male',
+        scene: 'male',
         description: 'd',
-        sample: 'voice_1',
+        speaker: 'voice_1',
         seed: null,
         scripts: [
           { text: 'a', output: 'm_1.wav' },
@@ -15,6 +15,7 @@ describe('fromBatch', () => {
         ],
       },
     ]);
+    expect(sp.speaker_id).toBe('voice_1');
     expect(sp.counts).toEqual({ pending: 2, running: 0, done: 0, error: 0, total: 2 });
     expect(sp.scripts.map((s) => [s.output, s.status, s.attempts])).toEqual([
       ['m_1.wav', 'pending', 0],

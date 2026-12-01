@@ -1,13 +1,15 @@
 """Batch jobs: a queue processed one script at a time on the GPU (spec 4.3, 5.2, 5.3, 6.4).
 
 * Only one job is active at a time. Scripts run in the order of the JSON.
+* A batch is a list of scenes; each scene has a folder name ("scene"), a voice ("speaker":
+  the id of a saved sample), an optional description and seed, and scripts.
 * Before each script the voice is resolved again (spec 5.3), so a sample uploaded during
   the job is used by the scripts that have not started yet:
-    - sample audio + transcript -> ``clone_transcript``
-    - sample audio only          -> ``clone``
-    - no audio, but description  -> ``design`` (description + seed); the clip is then saved
-      as the speaker's sample (its "sample" id, or ``auto_<speaker>``) with the text as its
-      transcript, so the other scripts clone it: one consistent voice per speaker.
+    - speaker audio + transcript -> ``clone_transcript``
+    - speaker audio only          -> ``clone``
+    - no audio, but description   -> ``design`` (description + seed); the clip is then saved
+      as the scene's speaker (its "speaker" id, or ``auto_<scene>``) with the text as its
+      transcript, so the other scripts clone it: one consistent voice per scene.
 * Cancel: pending scripts become errors ("cancelled"); the running one finishes.
 * State lives in memory and is mirrored to ``<outputs>/<job_id>/job.json``.
 """
@@ -69,18 +71,18 @@ class Script:
 
 
 @dataclass
-class Speaker:
-    speaker: str
+class Scene:
+    scene: str  # folder name in the ZIP
     description: str | None
-    sample: str | None
+    speaker: str | None  # id of a saved reference voice (sample)
     seed: int | None
     scripts: list[Script]
     mode: Mode | None = None
 
     @property
-    def sample_id(self) -> str:
-        """The id of this speaker's voice: its "sample", or auto_<speaker> (spec 5.3)."""
-        return self.sample or f"auto_{self.speaker}"
+    def speaker_id(self) -> str:
+        """The voice this scene uses: its "speaker", or auto_<scene> (spec 5.3)."""
+        return self.speaker or f"auto_{self.scene}"
 
 
 def counts(scripts: list[Script]) -> dict[str, int]:
@@ -93,15 +95,15 @@ def counts(scripts: list[Script]) -> dict[str, int]:
 @dataclass
 class Job:
     job_id: str
-    speakers: list[Speaker]
+    scenes: list[Scene]
     created_at: str = field(default_factory=now_iso)
     started: bool = False
 
     def scripts(self) -> list[Script]:
-        return [sc for sp in self.speakers for sc in sp.scripts]
+        return [sc for sp in self.scenes for sc in sp.scripts]
 
-    def find(self, output: str) -> tuple[Speaker, Script] | None:
-        for sp in self.speakers:
+    def find(self, output: str) -> tuple[Scene, Script] | None:
+        for sp in self.scenes:
             for sc in sp.scripts:
                 if sc.output == output:
                     return sp, sc
@@ -127,18 +129,18 @@ class Job:
             "status": self.status,
             "progress": int(100 * finished / c["total"]) if c["total"] else 100,
             "counts": c,
-            "speakers": [
+            "scenes": [
                 {
-                    "speaker": sp.speaker,
+                    "scene": sp.scene,
                     "description": sp.description,
-                    "sample": sp.sample,
-                    "sample_id": sp.sample_id,
+                    "speaker": sp.speaker,
+                    "speaker_id": sp.speaker_id,
                     "seed": sp.seed,
                     "mode": sp.mode,
                     "counts": counts(sp.scripts),
                     "scripts": [sc.to_json() for sc in sp.scripts],
                 }
-                for sp in self.speakers
+                for sp in self.scenes
             ],
         }
 
@@ -183,25 +185,25 @@ class JobRunner:
             return job.to_json()
 
     def samples_in_use(self) -> set[str]:
-        """Sample ids of speakers that still have pending/running scripts (blocks deletes)."""
+        """Voice (sample) ids of scenes that still have pending/running scripts (blocks deletes)."""
         with self._lock:
             return {
-                sp.sample_id
+                sp.speaker_id
                 for job in self._jobs.values()
-                for sp in job.speakers
+                for sp in job.scenes
                 if any(sc.status in ("pending", "running") for sc in sp.scripts)
             }
 
     def job_dir(self, job: Job) -> Path:
         return self.output_dir / job.job_id
 
-    def script_path(self, job: Job, sp: Speaker, sc: Script) -> Path:
-        return self.job_dir(job) / sp.speaker / sc.output
+    def script_path(self, job: Job, sp: Scene, sc: Script) -> Path:
+        return self.job_dir(job) / sp.scene / sc.output
 
     # ----- commands -----
 
-    def create(self, speakers: list[dict[str, Any]]) -> Job:
-        """Queue a validated batch (the ``speakers`` of a ValidationResult)."""
+    def create(self, scenes: list[dict[str, Any]]) -> Job:
+        """Queue a validated batch (the ``scenes`` of a ValidationResult)."""
         with self._lock:
             running = self.active_job()
             if running is not None:
@@ -212,25 +214,25 @@ class JobRunner:
                 )
             job = Job(
                 job_id=new_job_id(),
-                speakers=[
-                    Speaker(
-                        speaker=sp["speaker"],
+                scenes=[
+                    Scene(
+                        scene=sp["scene"],
                         description=sp.get("description"),
-                        sample=sp.get("sample"),
+                        speaker=sp.get("speaker"),
                         seed=sp.get("seed"),
                         scripts=[Script(output=s["output"], text=s["text"]) for s in sp["scripts"]],
                     )
-                    for sp in speakers
+                    for sp in scenes
                 ],
             )
             while job.job_id in self._jobs:
                 job.job_id = new_job_id()
-            for sp in job.speakers:
+            for sp in job.scenes:
                 sp.mode = self._resolve(sp)[0]
             self._jobs[job.job_id] = job
             self._latest = job.job_id
             self._save(job)
-            for sc_sp in job.speakers:
+            for sc_sp in job.scenes:
                 for sc in sc_sp.scripts:
                     self._queue.put((job.job_id, sc.output))
         log.info("job %s queued: %d scripts", job.job_id, len(job.scripts()))
@@ -273,9 +275,9 @@ class JobRunner:
 
     # ----- worker -----
 
-    def _resolve(self, sp: Speaker) -> tuple[Mode | None, Any]:
-        """Which voice this speaker's next script uses (spec 5.3)."""
-        sample = self.samples.get(sp.sample_id)
+    def _resolve(self, sp: Scene) -> tuple[Mode | None, Any]:
+        """Which voice this scene's next script uses (spec 5.3)."""
+        sample = self.samples.get(sp.speaker_id)
         if sample is not None:
             return ("clone_transcript" if sample.transcript else "clone"), sample
         if sp.description:
@@ -314,7 +316,7 @@ class JobRunner:
         try:
             if mode is None:
                 raise GenerationError(
-                    f"No voice: sample {sp.sample_id!r} has no audio and the speaker has no description."
+                    f"No voice: speaker {sp.speaker_id!r} has no audio and the scene has no description."
                 )
             if mode == "design":
                 req = GenerateRequest(
@@ -332,10 +334,10 @@ class JobRunner:
             audio = self.engine.generate(req, priority="batch")
             assert self.engine.sample_rate is not None
             duration = write_wav(path, audio, self.engine.sample_rate)
-            if mode == "design" and self.samples.get(sp.sample_id) is None:
-                # Design once, then clone (spec 5.3): this clip becomes the speaker's voice.
-                self.samples.save(sp.sample_id, path, text, source="auto")
-                log.info("job %s: %s saved as sample %s", job_id, output, sp.sample_id)
+            if mode == "design" and self.samples.get(sp.speaker_id) is None:
+                # Design once, then clone (spec 5.3): this clip becomes the scene's voice.
+                self.samples.save(sp.speaker_id, path, text, source="auto")
+                log.info("job %s: %s saved as speaker %s", job_id, output, sp.speaker_id)
         except (EngineNotReady, GenerationError) as exc:
             error = str(exc)
         except Exception as exc:  # noqa: BLE001 - recorded on the script; trace in the log
@@ -352,7 +354,7 @@ class JobRunner:
         log.info(
             "job %s %s/%s %s %.1fs%s",
             job_id,
-            sp.speaker,
+            sp.scene,
             output,
             sc.status,
             time.monotonic() - started,

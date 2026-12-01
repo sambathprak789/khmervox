@@ -248,7 +248,7 @@ def create_app(settings: Settings, engine: TTSEngine) -> FastAPI:
                 f"at least {settings.min_free_disk_gb:g} GB needed. Delete old outputs first.",
             )
         require_ready(engine)
-        job = jobs.create(result.speakers or [])
+        job = jobs.create(result.scenes or [])
         return {"job_id": job.job_id, "warnings": result.warnings}
 
     @app.get("/batch/current")
@@ -286,7 +286,7 @@ def create_app(settings: Settings, engine: TTSEngine) -> FastAPI:
 
     @app.get("/batch/{job_id}/zip")
     def batch_zip(job_id: str) -> StreamingResponse:
-        """ZIP of every finished file, in speaker folders, plus manifest.json (spec 2.1 #9)."""
+        """ZIP of every finished file, in scene folders, plus manifest.json (spec 2.1 #9)."""
         job = jobs.get(job_id)
         if job is None:
             raise ApiError(404, "Job not found. It may be from an earlier Colab run.")

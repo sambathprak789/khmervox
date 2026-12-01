@@ -1,12 +1,12 @@
 # KhmerVox
 
-Khmer text-to-speech web app for building voice datasets. A Google Colab notebook runs **VoxCPM2** on the GPU and serves a FastAPI backend **and** the React web app on one public link (Cloudflare Quick Tunnel). Paste one batch JSON, press **Generate all**, download a ZIP with one folder per speaker and a `manifest.json`.
+Khmer text-to-speech web app for building voice datasets. A Google Colab notebook runs **VoxCPM2** on the GPU and serves a FastAPI backend **and** the React web app on one public link (Cloudflare Quick Tunnel). Paste one batch JSON, press **Generate all**, download a ZIP with one folder per scene and a `manifest.json`.
 
 Three tabs:
 
 - **Text → Speech**: text (+ optional voice description and seed) → WAV
 - **Clone voice**: text + a reference voice (saved sample or uploaded file, optional transcript) → WAV
-- **Batch JSON**: validate a batch, manage its samples, generate every script, download files or a ZIP
+- **Batch JSON**: validate a batch, manage its speakers (voices), generate every script, download files or a ZIP
 
 ## Quick start (Colab)
 
@@ -66,9 +66,9 @@ A reference in another language (e.g. Chinese) still copies the timbre, but the 
 ```jsonc
 [
   {
-    "speaker": "male",                         // folder name in the ZIP: letters, digits, _ or -
-    "description": "សម្លេងបុរស អាយុ ២៥-៣០ ឆ្នាំ", // used when the sample has no uploaded audio
-    "sample": "voice_1",                       // id of an uploaded reference voice
+    "scene": "male",                           // folder name in the ZIP: letters, digits, _ or -
+    "description": "សម្លេងបុរស អាយុ ២៥-៣០ ឆ្នាំ", // used when the speaker has no uploaded audio
+    "speaker": "voice_1",                      // the voice: id of a saved sample (reference voice)
     "seed": 42,                                // optional, for voice design
     "scripts": [
       { "text": "សួស្ដី ខ្ញុំឈ្មោះ មករា", "output": "m_0001.wav" },
@@ -82,25 +82,26 @@ See [`examples/batch.example.jsonc`](examples/batch.example.jsonc) (or press **L
 
 - `//` and `/* */` comments and trailing commas are allowed.
 - Every script needs `text` (max 1,000 characters) and `output`: a `.wav` file name, unique in the whole batch, using letters, digits, `_ - .` only (no folders, no `..`).
-- A speaker needs a `sample` with uploaded audio, or a `description`.
-- Speaker names and outputs are compared without case (`m_01.wav` and `M_01.WAV` clash), because they become file and folder names.
+- A scene needs a `speaker` with uploaded audio, or a `description`.
+- Scene names and outputs are compared without case (`m_01.wav` and `M_01.WAV` clash), because they become file and folder names.
 - Unknown fields are reported as warnings and ignored. At most 5,000 scripts and 5 MB.
+- The old key names (`"speaker"` for the folder, `"sample"` for the voice) are refused with a message telling you to rename them.
 
-### 2. Validate and upload samples
+### 2. Validate and upload speakers
 
 Paste or **Upload .json**, then **Validate**. Every problem is listed at once, e.g. `male › script 2 (m_0002.wav): duplicate output`. The server checks the batch again when you press **Generate all**.
 
-The **Samples** panel has one row per sample id: ✅ uploaded, ⚠️ will use the description, or ❌ missing. Upload (with an optional transcript), replace, play or delete a sample there; the batch is checked again right away. A speaker without `"sample"` uses the id `auto_<speaker>`.
+The **Speakers** panel has one row per speaker id (a saved sample): ✅ uploaded, ⚠️ will use the description, or ❌ missing. Upload (with an optional transcript), replace, play or delete it there; the batch is checked again right away. A scene without `"speaker"` uses the id `auto_<scene>`. Speakers are the same saved samples as in the Clone voice tab.
 
 ### 3. Generate
 
-**Generate all** starts a job. Scripts run one at a time on the GPU, in JSON order (Text → Speech and Clone requests still go first). The page polls every 1.5 s and shows a progress bar, counts per speaker, and each row's status (`pending → running → done / error`) and voice mode. Only one job runs at a time; **Cancel job** stops the scripts that have not started. **Generate** on a finished row makes it again. Reloading the page picks the job up again.
+**Generate all** starts a job. Scripts run one at a time on the GPU, in JSON order (Text → Speech and Clone requests still go first). The page polls every 1.5 s and shows a progress bar, counts per scene, and each row's status (`pending → running → done / error`) and voice mode. Only one job runs at a time; **Cancel job** stops the scripts that have not started. **Generate** on a finished row makes it again. Reloading the page picks the job up again.
 
-How each speaker gets its voice, checked again before every script:
+How each scene gets its voice, checked again before every script:
 
-- sample audio **with** transcript → cloned with the transcript (closest match)
-- sample audio without transcript → timbre cloned
-- no audio, but a `description` → the **first** script is designed from the description (+ seed, default 42) and saved as that speaker's sample (🎨 auto), with its text as transcript; the other scripts clone it, so the speaker keeps one voice. Don't like it? Delete or replace the sample, then **Generate** the rows again.
+- speaker audio **with** transcript → cloned with the transcript (closest match)
+- speaker audio without transcript → timbre cloned
+- no audio, but a `description` → the **first** script is designed from the description (+ seed, default 42) and saved as the scene's speaker (🎨 auto), with its text as transcript; the other scripts clone it, so the scene keeps one voice. Don't like it? Delete or replace the speaker, then **Generate** the rows again.
 
 A failed script (e.g. GPU out of memory) is marked `error` with its message, and the job goes on.
 
@@ -122,8 +123,8 @@ manifest.json
 [
   {
     "output": "m_0001.wav",
-    "speaker": "male",
-    "sample": "voice_1",
+    "scene": "male",
+    "speaker": "voice_1",
     "text": "សួស្ដី ខ្ញុំឈ្មោះ មករា",
     "mode": "design",
     "duration_sec": 2.4
@@ -131,7 +132,7 @@ manifest.json
 ]
 ```
 
-On Colab the files are in `/content/outputs/<job_id>/<speaker>/<output>`, with `job.json` holding every script's status.
+On Colab the files are in `/content/outputs/<job_id>/<scene>/<output>`, with `job.json` holding every script's status.
 
 **Time:** on a T4, about 0.15–0.2 s of generation per character; 1,000 scripts of 50 characters take about 3 hours. Keep the Colab tab active (free Colab can disconnect long or idle sessions), and download the ZIP now and then during a long job.
 

@@ -1,4 +1,6 @@
 // Batch JSON: JSONC parsing and validation (spec 5.4).
+// Format: an array of scenes {"scene", "description", "speaker", "seed", "scripts"};
+// "scene" is the folder name, "speaker" the id of a saved reference voice.
 // Mirrors backend/validation.py; both are tested against tests/validation_cases.json,
 // so the browser and the server give the same messages, word for word.
 
@@ -9,7 +11,7 @@ export const MAX_OUTPUT_CHARS = 128;
 
 const NAME_RE = /^[A-Za-z0-9_-]+$/;
 const OUTPUT_RE = /^[A-Za-z0-9_.-]+$/;
-const SPEAKER_KEYS = ['speaker', 'description', 'sample', 'seed', 'scripts'];
+const SCENE_KEYS = ['scene', 'description', 'speaker', 'seed', 'scripts'];
 const SCRIPT_KEYS = ['text', 'output'];
 
 export interface BatchScript {
@@ -17,10 +19,11 @@ export interface BatchScript {
   output: string;
 }
 
-export interface BatchSpeaker {
-  speaker: string;
+/** One scene: a folder in the ZIP ("scene"), a voice ("speaker" = saved sample id). */
+export interface BatchScene {
+  scene: string;
   description: string | null;
-  sample: string | null;
+  speaker: string | null;
   seed: number | null;
   scripts: BatchScript[];
 }
@@ -30,7 +33,7 @@ export interface ValidationResult {
   errors: string[];
   warnings: string[];
   /** The normalized batch; only set when there are no errors. */
-  speakers: BatchSpeaker[] | null;
+  scenes: BatchScene[] | null;
   script_count: number;
 }
 
@@ -110,7 +113,7 @@ export function validateBatch(
     ok: false,
     errors: [],
     warnings: [],
-    speakers: null,
+    scenes: null,
     script_count: 0,
   };
   let data: unknown;
@@ -135,58 +138,68 @@ function validateData(
   const err = (m: string) => res.errors.push(m);
   const warn = (m: string) => res.warnings.push(m);
   if (!Array.isArray(data)) {
-    err('The JSON must be an array of speakers: [ { "speaker": ..., "scripts": [...] } ]');
+    err('The JSON must be an array of scenes: [ { "scene": ..., "scripts": [...] } ]');
     return;
   }
   if (data.length === 0) {
-    err('The array is empty: add at least one speaker');
+    err('The array is empty: add at least one scene');
     return;
   }
 
-  const speakers: BatchSpeaker[] = [];
-  const seenSpeakers = new Map<string, string>();
+  const scenes: BatchScene[] = [];
+  const seenScenes = new Map<string, string>();
   const seenOutputs = new Map<string, string>();
   let total = 0;
 
   data.forEach((sp: unknown, si: number) => {
-    const name = isObj(sp) ? sp.speaker : undefined;
-    const sw = isStr(name) && name.trim() ? name : `speaker #${si + 1}`;
+    const name = isObj(sp) ? sp.scene : undefined;
+    const sw = isStr(name) && name.trim() ? name : `scene #${si + 1}`;
     if (!isObj(sp)) {
       err(`${sw}: must be an object`);
       return;
     }
+    if ('sample' in sp) {
+      // Before December 2026 the keys were "speaker" (now "scene") and "sample" (now "speaker").
+      const old = sp.speaker;
+      const ow = isStr(old) && old.trim() && !('scene' in sp) ? old : sw;
+      err(`${ow}: old format: rename "speaker" to "scene" and "sample" to "speaker"`);
+      return;
+    }
 
     let goodName = false;
-    if (!('speaker' in sp)) err(`${sw}: "speaker" is missing`);
-    else if (!isStr(name)) err(`${sw}: "speaker" must be text`);
-    else if (!name.trim()) err(`${sw}: "speaker" is empty`);
+    if (!('scene' in sp)) {
+      const hint =
+        'speaker' in sp ? ' (the old "speaker" key is now "scene"; "speaker" is the voice id)' : '';
+      err(`${sw}: "scene" is missing${hint}`);
+    } else if (!isStr(name)) err(`${sw}: "scene" must be text`);
+    else if (!name.trim()) err(`${sw}: "scene" is empty`);
     else if (len(name) > MAX_NAME_CHARS)
-      err(`${sw}: "speaker" is longer than ${MAX_NAME_CHARS} characters`);
+      err(`${sw}: "scene" is longer than ${MAX_NAME_CHARS} characters`);
     else if (!NAME_RE.test(name))
-      err(`${sw}: "speaker" may only use letters, digits, _ or - (it is a folder name)`);
+      err(`${sw}: "scene" may only use letters, digits, _ or - (it is a folder name)`);
     else {
       goodName = true;
       const key = name.toLowerCase();
-      const prev = seenSpeakers.get(key);
-      if (prev !== undefined) err(`${sw}: duplicate speaker name (also ${prev})`);
-      else seenSpeakers.set(key, `speaker #${si + 1}`);
+      const prev = seenScenes.get(key);
+      if (prev !== undefined) err(`${sw}: duplicate scene name (also ${prev})`);
+      else seenScenes.set(key, `scene #${si + 1}`);
     }
 
     for (const k of Object.keys(sp)) {
-      if (!SPEAKER_KEYS.includes(k)) warn(`${sw}: unknown field "${k}" (ignored)`);
+      if (!SCENE_KEYS.includes(k)) warn(`${sw}: unknown field "${k}" (ignored)`);
     }
 
-    // sample
-    let sample: unknown = sp.sample ?? null;
-    let sampleOk = false;
-    if (sample !== null) {
-      if (!isStr(sample)) err(`${sw}: "sample" must be text`);
-      else if (!sample.trim()) sample = null;
-      else if (len(sample) > MAX_NAME_CHARS || !NAME_RE.test(sample))
+    // speaker: the id of a saved reference voice
+    let voice: unknown = sp.speaker ?? null;
+    let voiceOk = false;
+    if (voice !== null) {
+      if (!isStr(voice)) err(`${sw}: "speaker" must be text`);
+      else if (!voice.trim()) voice = null;
+      else if (len(voice) > MAX_NAME_CHARS || !NAME_RE.test(voice))
         err(
-          `${sw}: "sample" may only use letters, digits, _ or - (max ${MAX_NAME_CHARS} characters)`,
+          `${sw}: "speaker" may only use letters, digits, _ or - (max ${MAX_NAME_CHARS} characters)`,
         );
-      else sampleOk = true;
+      else voiceOk = true;
     }
 
     // description
@@ -213,14 +226,14 @@ function validateData(
       seed = null;
     }
 
-    // a voice is needed: uploaded sample audio, or a description
-    const hasAudio = sampleOk && samplesWithAudio.has(sample as string);
-    if (!hasAudio && !descText && (sample === null || sampleOk)) {
-      if (sample === null)
-        err(`${sw}: no voice: add a "sample" with uploaded audio, or a "description"`);
+    // a voice is needed: uploaded speaker audio, or a description
+    const hasAudio = voiceOk && samplesWithAudio.has(voice as string);
+    if (!hasAudio && !descText && (voice === null || voiceOk)) {
+      if (voice === null)
+        err(`${sw}: no voice: add a "speaker" with uploaded audio, or a "description"`);
       else
         err(
-          `${sw}: no voice: sample "${sample as string}" has no uploaded audio and there is no description`,
+          `${sw}: no voice: speaker "${voice as string}" has no uploaded audio and there is no description`,
         );
     }
 
@@ -275,10 +288,10 @@ function validateData(
     });
 
     if (goodName) {
-      speakers.push({
-        speaker: name as string,
+      scenes.push({
+        scene: name as string,
         description: descText || null,
-        sample: sampleOk ? (sample as string) : null,
+        speaker: voiceOk ? (voice as string) : null,
         seed: seed as number | null,
         scripts: normScripts,
       });
@@ -287,19 +300,19 @@ function validateData(
 
   res.script_count = total;
   if (total > maxScripts) err(`Too many scripts: ${total} (max ${maxScripts})`);
-  if (res.errors.length === 0) res.speakers = speakers;
+  if (res.errors.length === 0) res.scenes = scenes;
 }
 
-/** The sample id a speaker uses: its "sample", or auto_<speaker> for voice design (spec 5.3). */
-export function effectiveSampleId(sp: Pick<BatchSpeaker, 'speaker' | 'sample'>): string {
-  return sp.sample ?? `auto_${sp.speaker}`;
+/** The voice id a scene uses: its "speaker", or auto_<scene> for voice design (spec 5.3). */
+export function effectiveSpeakerId(sp: Pick<BatchScene, 'scene' | 'speaker'>): string {
+  return sp.speaker ?? `auto_${sp.scene}`;
 }
 
 /**
- * Speakers with usable names, read leniently from JSON that may still have errors.
- * The Samples panel uses this so "no voice" errors can be fixed by uploading a sample.
+ * Scenes with usable names, read leniently from JSON that may still have errors.
+ * The Speakers panel uses this so "no voice" errors can be fixed by uploading a voice.
  */
-export function partialSpeakers(text: string): BatchSpeaker[] {
+export function partialScenes(text: string): BatchScene[] {
   let data: unknown;
   try {
     data = parseJsonc(text);
@@ -307,21 +320,22 @@ export function partialSpeakers(text: string): BatchSpeaker[] {
     return [];
   }
   if (!Array.isArray(data)) return [];
-  const out: BatchSpeaker[] = [];
+  const out: BatchScene[] = [];
   const seen = new Set<string>();
   for (const sp of data) {
-    if (!isObj(sp) || !isStr(sp.speaker) || !NAME_RE.test(sp.speaker)) continue;
-    if (len(sp.speaker) > MAX_NAME_CHARS || seen.has(sp.speaker.toLowerCase())) continue;
-    seen.add(sp.speaker.toLowerCase());
-    const sample =
-      isStr(sp.sample) && NAME_RE.test(sp.sample.trim()) && len(sp.sample) <= MAX_NAME_CHARS
-        ? sp.sample.trim()
+    if (!isObj(sp) || 'sample' in sp) continue; // old format: fix the JSON first
+    if (!isStr(sp.scene) || !NAME_RE.test(sp.scene)) continue;
+    if (len(sp.scene) > MAX_NAME_CHARS || seen.has(sp.scene.toLowerCase())) continue;
+    seen.add(sp.scene.toLowerCase());
+    const voice =
+      isStr(sp.speaker) && NAME_RE.test(sp.speaker.trim()) && len(sp.speaker) <= MAX_NAME_CHARS
+        ? sp.speaker.trim()
         : null;
-    if (isStr(sp.sample) && sp.sample.trim() && sample === null) continue; // invalid id: fix the JSON first
+    if (isStr(sp.speaker) && sp.speaker.trim() && voice === null) continue; // invalid id
     out.push({
-      speaker: sp.speaker,
+      scene: sp.scene,
       description: isStr(sp.description) && sp.description.trim() ? sp.description.trim() : null,
-      sample,
+      speaker: voice,
       seed: null,
       scripts: [],
     });

@@ -19,12 +19,12 @@ const job = (scripts: Script[]): Job => ({
   status: 'finished',
   progress: 100,
   counts: { pending: 0, running: 0, done: 0, error: 0, total: scripts.length },
-  speakers: [
+  scenes: [
     {
-      speaker: 'male',
+      scene: 'male',
       description: null,
-      sample: null,
-      sample_id: 'auto_male',
+      speaker: null,
+      speaker_id: 'auto_male',
       seed: null,
       mode: null,
       counts: { pending: 0, running: 0, done: 0, error: 0, total: scripts.length },

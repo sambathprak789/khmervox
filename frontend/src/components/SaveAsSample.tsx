@@ -58,7 +58,7 @@ export function SaveAsSample({ result, samples }: Props) {
         {saved ? (
           <p className="save-sample__done">
             ✓ Saved as <code>{saved.id}</code>. Use it in <a href="#clone">Clone voice</a>, or in
-            your batch JSON as <code>"sample": "{saved.id}"</code>.
+            your batch JSON as <code>"speaker": "{saved.id}"</code>.
           </p>
         ) : (
           <button type="button" className="btn btn--ghost" onClick={start}>

@@ -28,16 +28,17 @@ def test_shared_case(case: dict) -> None:
     assert r.warnings == case["warnings"]
     assert r.ok == case["ok"]
     if case["ok"]:
-        assert r.speakers == case["speakers"]
+        assert r.scenes == case["scenes"]
     else:
-        assert r.speakers is None
+        assert r.scenes is None
 
 
 def test_example_file_is_valid() -> None:
     text = (ROOT / "examples" / "batch.example.jsonc").read_text("utf-8")
     r = validate_batch(text, set())
     assert r.ok, r.errors
-    assert [s["speaker"] for s in r.speakers or []] == ["male", "female"]
+    assert [s["scene"] for s in r.scenes or []] == ["male", "female"]
+    assert [s["speaker"] for s in r.scenes or []] == ["voice_1", "voice_2"]
     assert r.script_count == 3
 
 
@@ -49,5 +50,5 @@ def test_strip_jsonc_keeps_line_numbers() -> None:
 
 
 def test_invalid_json_message_has_line() -> None:
-    r = validate_batch('[\n{"speaker": "m",\n}x', set())
+    r = validate_batch('[\n{"scene": "m",\n}x', set())
     assert r.errors[0].startswith("Invalid JSON:") and "line" in r.errors[0]
