@@ -15,7 +15,7 @@ export function fromBatch(scenes: BatchScene[]): TableScene[] {
   return scenes.map((sp) => ({
     scene: sp.scene,
     description: sp.description,
-    speaker_id: sp.speaker ?? `auto_${sp.scene}`,
+    speaker_id: sp.speaker_id,
     counts: { pending: sp.scripts.length, running: 0, done: 0, error: 0, total: sp.scripts.length },
     scripts: sp.scripts.map((sc) => ({
       output: sc.output,

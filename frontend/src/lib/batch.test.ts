@@ -55,8 +55,7 @@ describe('batch helpers', () => {
   });
 
   it('effectiveSpeakerId', () => {
-    expect(effectiveSpeakerId({ scene: 'male', speaker: 'voice_1' })).toBe('voice_1');
-    expect(effectiveSpeakerId({ scene: 'male', speaker: null })).toBe('auto_male');
+    expect(effectiveSpeakerId({ speaker_id: 'voice_1' })).toBe('voice_1');
   });
 });
 
@@ -65,10 +64,13 @@ describe('partialScenes', () => {
     const text =
       '[{"scene":"male","speaker":"voice_1","scripts":[{"text":"","output":"x"}]},' +
       '{"scene":"bad name","speaker":"v"},{"scene":"kid","description":" k "},{"scene":"f","speaker":"a/b"},' +
-      '{"speaker":"old","sample":"v"}]';
-    expect(partialScenes(text).map((s) => [s.scene, s.speaker, s.description])).toEqual([
-      ['male', 'voice_1', null],
-      ['kid', null, 'k'],
+      '{"scene":"kid","description":"k2"},{"scene":"Kid"},{"speaker":"old","sample":"v"}]';
+    expect(
+      partialScenes(text).map((s) => [s.scene, s.speaker, s.speaker_id, s.description]),
+    ).toEqual([
+      ['male', 'voice_1', 'voice_1', null],
+      ['kid', null, 'auto_kid', 'k'],
+      ['kid', null, 'auto_kid_2', 'k2'],
     ]);
     expect(partialScenes('[oops')).toEqual([]);
   });

@@ -19,6 +19,18 @@ interface Props {
   samples: SamplesState;
 }
 
+/** "2 scenes (3 entries), 5 scripts": a scene can have several entries, one per speaker. */
+function validSummary(r: ValidationResult): string {
+  const entries = r.scenes?.length ?? 0;
+  const scenes = new Set(r.scenes?.map((s) => s.scene)).size;
+  const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  const sceneText =
+    entries === scenes
+      ? plural(scenes, 'scene')
+      : `${plural(scenes, 'scene')} (${entries} entries)`;
+  return `${sceneText}, ${plural(r.script_count, 'script')}`;
+}
+
 const SHOW_MAX = 200; // problems listed before "… and N more"
 
 const KEY_PREFIX = 'khmervox.batch.';
@@ -91,6 +103,7 @@ export function BatchTab({ health, samples }: Props) {
         scene: sp.scene,
         description: sp.description,
         speaker: sp.speaker,
+        speaker_id: sp.speaker_id,
         seed: sp.seed,
         scripts: [],
       }));
@@ -241,12 +254,7 @@ export function BatchTab({ health, samples }: Props) {
           <>
             <ProblemList kind="error" items={result.errors} />
             <ProblemList kind="warning" items={result.warnings} />
-            {result.ok && (
-              <p className="ok-text">
-                ✓ Valid: {result.scenes?.length} scene{result.scenes?.length === 1 ? '' : 's'},{' '}
-                {result.script_count} script{result.script_count === 1 ? '' : 's'}.
-              </p>
-            )}
+            {result.ok && <p className="ok-text">✓ Valid: {validSummary(result)}.</p>}
           </>
         )}
       </section>

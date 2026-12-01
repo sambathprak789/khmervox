@@ -8,6 +8,7 @@ describe('fromBatch', () => {
         scene: 'male',
         description: 'd',
         speaker: 'voice_1',
+        speaker_id: 'voice_1',
         seed: null,
         scripts: [
           { text: 'a', output: 'm_1.wav' },

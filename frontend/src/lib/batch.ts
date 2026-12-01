@@ -24,6 +24,8 @@ export interface BatchScene {
   scene: string;
   description: string | null;
   speaker: string | null;
+  /** The voice id used: "speaker", or auto_<scene> / auto_<scene>_2 … (spec 5.3). */
+  speaker_id: string;
   seed: number | null;
   scripts: BatchScript[];
 }
@@ -147,13 +149,30 @@ function validateData(
   }
 
   const scenes: BatchScene[] = [];
-  const seenScenes = new Map<string, string>();
+  const seenScenes = new Map<string, string>(); // lower-case name -> first spelling
+  const autoIds = new Map<string, string>(); // lower-case automatic speaker id -> where
+  const autoCount = new Map<string, number>(); // lower-case scene -> entries without "speaker"
+
+  // A scene may appear in several entries (e.g. one per speaker); they share one folder.
+  // Messages then say "market #2" for the second "market" entry.
+  const sceneTotal = new Map<string, number>();
+  for (const sp of data) {
+    const nm = isObj(sp) ? sp.scene : undefined;
+    if (isStr(nm) && nm.trim())
+      sceneTotal.set(nm.toLowerCase(), (sceneTotal.get(nm.toLowerCase()) ?? 0) + 1);
+  }
+  const sceneSeen = new Map<string, number>();
   const seenOutputs = new Map<string, string>();
   let total = 0;
 
   data.forEach((sp: unknown, si: number) => {
     const name = isObj(sp) ? sp.scene : undefined;
-    const sw = isStr(name) && name.trim() ? name : `scene #${si + 1}`;
+    let sw = `scene #${si + 1}`;
+    if (isStr(name) && name.trim()) {
+      const nth = (sceneSeen.get(name.toLowerCase()) ?? 0) + 1;
+      sceneSeen.set(name.toLowerCase(), nth);
+      sw = (sceneTotal.get(name.toLowerCase()) ?? 0) > 1 ? `${name} #${nth}` : name;
+    }
     if (!isObj(sp)) {
       err(`${sw}: must be an object`);
       return;
@@ -178,11 +197,12 @@ function validateData(
     else if (!NAME_RE.test(name))
       err(`${sw}: "scene" may only use letters, digits, _ or - (it is a folder name)`);
     else {
-      goodName = true;
       const key = name.toLowerCase();
-      const prev = seenScenes.get(key);
-      if (prev !== undefined) err(`${sw}: duplicate scene name (also ${prev})`);
-      else seenScenes.set(key, `scene #${si + 1}`);
+      if (!seenScenes.has(key)) seenScenes.set(key, name);
+      const first = seenScenes.get(key) as string;
+      if (first !== name)
+        err(`${sw}: "scene" must be spelled exactly like "${first}" (same folder)`);
+      else goodName = true;
     }
 
     for (const k of Object.keys(sp)) {
@@ -235,6 +255,22 @@ function validateData(
         err(
           `${sw}: no voice: speaker "${voice as string}" has no uploaded audio and there is no description`,
         );
+    }
+
+    // The voice id: "speaker", or an automatic one per entry for voice design (spec 5.3):
+    // auto_<scene> for the first entry of a scene without "speaker", then auto_<scene>_2, ...
+    let speakerId: string | null = voiceOk ? (voice as string) : null;
+    if (goodName && speakerId === null) {
+      const n = name as string;
+      const k = (autoCount.get(n.toLowerCase()) ?? 0) + 1;
+      autoCount.set(n.toLowerCase(), k);
+      speakerId = k === 1 ? `auto_${n}` : `auto_${n}_${k}`;
+      const other = autoIds.get(speakerId.toLowerCase());
+      if (other !== undefined)
+        err(
+          `${sw}: the automatic speaker id "${speakerId}" is also used by ${other}: add a "speaker"`,
+        );
+      else autoIds.set(speakerId.toLowerCase(), sw);
     }
 
     // scripts
@@ -292,6 +328,7 @@ function validateData(
         scene: name as string,
         description: descText || null,
         speaker: voiceOk ? (voice as string) : null,
+        speaker_id: speakerId as string,
         seed: seed as number | null,
         scripts: normScripts,
       });
@@ -303,13 +340,13 @@ function validateData(
   if (res.errors.length === 0) res.scenes = scenes;
 }
 
-/** The voice id a scene uses: its "speaker", or auto_<scene> for voice design (spec 5.3). */
-export function effectiveSpeakerId(sp: Pick<BatchScene, 'scene' | 'speaker'>): string {
-  return sp.speaker ?? `auto_${sp.scene}`;
+/** The voice id an entry uses (set by validation): "speaker", or auto_<scene>[_N] (spec 5.3). */
+export function effectiveSpeakerId(sp: Pick<BatchScene, 'speaker_id'>): string {
+  return sp.speaker_id;
 }
 
 /**
- * Scenes with usable names, read leniently from JSON that may still have errors.
+ * Entries with usable scene names, read leniently from JSON that may still have errors.
  * The Speakers panel uses this so "no voice" errors can be fixed by uploading a voice.
  */
 export function partialScenes(text: string): BatchScene[] {
@@ -321,21 +358,30 @@ export function partialScenes(text: string): BatchScene[] {
   }
   if (!Array.isArray(data)) return [];
   const out: BatchScene[] = [];
-  const seen = new Set<string>();
+  const spelling = new Map<string, string>();
+  const autoCount = new Map<string, number>();
   for (const sp of data) {
     if (!isObj(sp) || 'sample' in sp) continue; // old format: fix the JSON first
-    if (!isStr(sp.scene) || !NAME_RE.test(sp.scene)) continue;
-    if (len(sp.scene) > MAX_NAME_CHARS || seen.has(sp.scene.toLowerCase())) continue;
-    seen.add(sp.scene.toLowerCase());
+    if (!isStr(sp.scene) || !NAME_RE.test(sp.scene) || len(sp.scene) > MAX_NAME_CHARS) continue;
+    const key = sp.scene.toLowerCase();
+    if (!spelling.has(key)) spelling.set(key, sp.scene);
+    if (spelling.get(key) !== sp.scene) continue; // spelled differently: fix the JSON first
     const voice =
       isStr(sp.speaker) && NAME_RE.test(sp.speaker.trim()) && len(sp.speaker) <= MAX_NAME_CHARS
         ? sp.speaker.trim()
         : null;
     if (isStr(sp.speaker) && sp.speaker.trim() && voice === null) continue; // invalid id
+    let speakerId = voice;
+    if (speakerId === null) {
+      const k = (autoCount.get(key) ?? 0) + 1;
+      autoCount.set(key, k);
+      speakerId = k === 1 ? `auto_${sp.scene}` : `auto_${sp.scene}_${k}`;
+    }
     out.push({
       scene: sp.scene,
       description: isStr(sp.description) && sp.description.trim() ? sp.description.trim() : null,
       speaker: voice,
+      speaker_id: speakerId,
       seed: null,
       scripts: [],
     });

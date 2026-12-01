@@ -78,11 +78,14 @@ class Scene:
     seed: int | None
     scripts: list[Script]
     mode: Mode | None = None
+    # Set by validation: "speaker", or auto_<scene> / auto_<scene>_2 ... when a scene
+    # has several entries without "speaker".
+    voice_id: str | None = None
 
     @property
     def speaker_id(self) -> str:
-        """The voice this scene uses: its "speaker", or auto_<scene> (spec 5.3)."""
-        return self.speaker or f"auto_{self.scene}"
+        """The voice this entry uses (spec 5.3)."""
+        return self.voice_id or self.speaker or f"auto_{self.scene}"
 
 
 def counts(scripts: list[Script]) -> dict[str, int]:
@@ -219,6 +222,7 @@ class JobRunner:
                         scene=sp["scene"],
                         description=sp.get("description"),
                         speaker=sp.get("speaker"),
+                        voice_id=sp.get("speaker_id"),
                         seed=sp.get("seed"),
                         scripts=[Script(output=s["output"], text=s["text"]) for s in sp["scripts"]],
                     )
