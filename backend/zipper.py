@@ -1,4 +1,4 @@
-"""ZIP of a job's finished files (spec 2.1 #9, 5.4): ``<speaker>/<output>`` + ``manifest.json``.
+"""ZIP of a job's finished files (spec 2.1 #9, 5.4): ``<scene>/<output>`` + ``manifest.json``.
 
 The ZIP is streamed while it is written (WAV is stored, not compressed), so the first bytes
 leave at once and a large dataset is not held back by the tunnel's 100-second limit.
@@ -42,19 +42,19 @@ class _Pipe:
 def manifest_entries(job: dict[str, Any], job_dir: Path) -> list[tuple[Path, str, dict[str, Any]]]:
     """(file on disk, path in the ZIP, manifest row) for every finished script that has a file."""
     out = []
-    for sp in job["speakers"]:
+    for sp in job["scenes"]:
         for sc in sp["scripts"]:
-            path = job_dir / sp["speaker"] / sc["output"]
+            path = job_dir / sp["scene"] / sc["output"]
             if sc["status"] == "done" and path.is_file():
                 row = {
                     "output": sc["output"],
-                    "speaker": sp["speaker"],
-                    "sample": sp["sample_id"],
+                    "scene": sp["scene"],
+                    "speaker": sp["speaker_id"],
                     "text": sc["text"],
                     "mode": sc["mode"],
                     "duration_sec": sc["duration_sec"],
                 }
-                out.append((path, f"{sp['speaker']}/{sc['output']}", row))
+                out.append((path, f"{sp['scene']}/{sc['output']}", row))
     return out
 
 

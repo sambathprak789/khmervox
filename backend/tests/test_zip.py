@@ -11,14 +11,14 @@ from backend.config import Settings
 from backend.tts_engine import FakeEngine
 from backend.zipper import stream_zip
 
-from .test_jobs import batch, make_client, speaker, wait_job
+from .test_jobs import batch, make_client, scene, wait_job
 from .test_samples import tone_bytes, upload
 
 
-def test_zip_has_speaker_folders_and_utf8_manifest(settings: Settings, engine: FakeEngine) -> None:
+def test_zip_has_scene_folders_and_utf8_manifest(settings: Settings, engine: FakeEngine) -> None:
     c = make_client(settings, engine)
     upload(c, "voice_1", tone_bytes(4), transcript="សួស្ដី")
-    body = batch(speaker("male", 2, sample="voice_1"), speaker("female", 1))
+    body = batch(scene("male", 2, speaker="voice_1"), scene("female", 1))
     job_id = c.post("/batch", content=body).json()["job_id"]
     wait_job(c, job_id)
     r = c.get(f"/batch/{job_id}/zip")
@@ -40,14 +40,14 @@ def test_zip_has_speaker_folders_and_utf8_manifest(settings: Settings, engine: F
     manifest = json.loads(raw)
     assert manifest[0] == {
         "output": "m_0001.wav",
-        "speaker": "male",
-        "sample": "voice_1",
+        "scene": "male",
+        "speaker": "voice_1",
         "text": "សួស្ដី 1",
         "mode": "clone_transcript",
         "duration_sec": manifest[0]["duration_sec"],
     }
     assert manifest[0]["duration_sec"] > 0
-    assert [(m["output"], m["sample"], m["mode"]) for m in manifest[1:]] == [
+    assert [(m["output"], m["speaker"], m["mode"]) for m in manifest[1:]] == [
         ("m_0002.wav", "voice_1", "clone_transcript"),
         ("f_0001.wav", "auto_female", "design"),
     ]
@@ -63,7 +63,7 @@ def test_zip_only_has_done_files(settings: Settings) -> None:
     engine = Flaky()
     engine.load()
     c = make_client(settings, engine)
-    job_id = c.post("/batch", content=batch(speaker("male", 3))).json()["job_id"]
+    job_id = c.post("/batch", content=batch(scene("male", 3))).json()["job_id"]
     wait_job(c, job_id)
     zf = zipfile.ZipFile(io.BytesIO(c.get(f"/batch/{job_id}/zip").content))
     assert sorted(zf.namelist()) == ["male/m_0001.wav", "male/m_0003.wav", "manifest.json"]
@@ -82,7 +82,7 @@ def test_zip_with_nothing_done_is_409(settings: Settings) -> None:
     engine = Broken()
     engine.load()
     c = make_client(settings, engine)
-    job_id = c.post("/batch", content=batch(speaker("male", 1))).json()["job_id"]
+    job_id = c.post("/batch", content=batch(scene("male", 1))).json()["job_id"]
     wait_job(c, job_id)
     r = c.get(f"/batch/{job_id}/zip")
     assert r.status_code == 409 and r.json()["error"] == "No finished files yet."
@@ -90,7 +90,7 @@ def test_zip_with_nothing_done_is_409(settings: Settings) -> None:
 
 def test_files_endpoint(settings: Settings, engine: FakeEngine) -> None:
     c = make_client(settings, engine)
-    job_id = c.post("/batch", content=batch(speaker("male", 1))).json()["job_id"]
+    job_id = c.post("/batch", content=batch(scene("male", 1))).json()["job_id"]
     wait_job(c, job_id)
     r = c.get(f"/files/{job_id}/m_0001.wav")
     assert r.status_code == 200 and r.headers["content-type"] == "audio/wav"

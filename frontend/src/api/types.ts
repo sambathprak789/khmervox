@@ -66,12 +66,14 @@ export interface Script {
   finished_at: string | null;
 }
 
-export interface Speaker {
-  speaker: string;
+/** A scene of a batch job: a folder in the ZIP and one voice. */
+export interface Scene {
+  scene: string;
   description: string | null;
-  sample: string | null;
-  /** The voice id actually used: "sample", or auto_<speaker> (spec 5.3). */
-  sample_id: string;
+  /** The "speaker" from the JSON: id of a saved reference voice, or null. */
+  speaker: string | null;
+  /** The voice id actually used: "speaker", or auto_<scene> (spec 5.3). */
+  speaker_id: string;
   seed: number | null;
   mode: VoiceMode | null;
   counts: Counts;
@@ -84,7 +86,7 @@ export interface Job {
   status: JobStatus;
   progress: number;
   counts: Counts;
-  speakers: Speaker[];
+  scenes: Scene[];
 }
 
 /** Error body used by every backend endpoint. */

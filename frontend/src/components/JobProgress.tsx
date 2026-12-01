@@ -5,7 +5,7 @@ interface Props {
   onCancel: () => void;
 }
 
-/** Overall progress bar + per-speaker counts (spec 2.3 D5). */
+/** Overall progress bar + per-scene counts (spec 2.3 D5). */
 export function JobProgress({ job, onCancel }: Props) {
   const { counts } = job;
   const active = job.status !== 'finished';
@@ -52,9 +52,9 @@ export function JobProgress({ job, onCancel }: Props) {
         <span className="muted">of {counts.total}</span>
       </div>
       <div className="job__speakers small">
-        {job.speakers.map((sp) => (
-          <span key={sp.speaker}>
-            <b>{sp.speaker}</b> {sp.counts.done}/{sp.counts.total}
+        {job.scenes.map((sp) => (
+          <span key={sp.scene}>
+            <b>{sp.scene}</b> {sp.counts.done}/{sp.counts.total}
             {sp.counts.error > 0 && <span className="c-error"> ({sp.counts.error} error)</span>}
           </span>
         ))}

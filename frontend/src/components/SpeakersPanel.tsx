@@ -1,19 +1,19 @@
 import { useState } from 'react';
 import { sampleAudioUrl } from '../api/client';
-import type { BatchSpeaker } from '../lib/batch';
-import { sampleRows, type SampleRow } from '../lib/sampleRows';
+import type { BatchScene } from '../lib/batch';
+import { speakerRows, type SpeakerRow } from '../lib/speakerRows';
 import type { SamplesState } from '../lib/samples';
 import { formatDuration } from '../lib/text';
 import { DeleteSampleButton } from './DeleteSampleButton';
 import { SampleUploadForm } from './SampleUploadForm';
 
 interface Props {
-  speakers: BatchSpeaker[];
+  scenes: BatchScene[];
   samples: SamplesState;
   maxUploadMb: number;
 }
 
-function StatusCell({ row }: { row: SampleRow }) {
+function StatusCell({ row }: { row: SpeakerRow }) {
   if (row.status === 'uploaded' && row.uploaded) {
     const s = row.uploaded;
     const how = s.source === 'auto' ? '🎨 auto from description' : '✅ uploaded';
@@ -39,23 +39,23 @@ function StatusCell({ row }: { row: SampleRow }) {
   );
 }
 
-export function SamplesPanel({ speakers, samples, maxUploadMb }: Props) {
+export function SpeakersPanel({ scenes, samples, maxUploadMb }: Props) {
   const [uploading, setUploading] = useState<string | null>(null);
-  const rows = sampleRows(speakers, samples.samples);
+  const rows = speakerRows(scenes, samples.samples);
 
   return (
     <section className="card">
-      <h2 className="card__title">Samples</h2>
+      <h2 className="card__title">Speakers</h2>
       <p className="muted">
-        Every script of a speaker uses that speaker's sample. Upload a reference voice for each id,
-        or leave it to the description.
+        Every script of a scene is read by that scene's speaker. Upload a reference voice for each
+        speaker id, or leave it to the description.
       </p>
       <div className="table-wrap">
         <table className="table">
           <thead>
             <tr>
-              <th>Sample</th>
-              <th>Speakers · description</th>
+              <th>Speaker</th>
+              <th>Scenes · description</th>
               <th>Status</th>
               <th aria-label="Actions" />
             </tr>
@@ -65,12 +65,12 @@ export function SamplesPanel({ speakers, samples, maxUploadMb }: Props) {
               <tr key={row.id}>
                 <td>
                   <code>{row.id}</code>
-                  {row.auto && <div className="muted small">no "sample" in JSON</div>}
+                  {row.auto && <div className="muted small">no "speaker" in JSON</div>}
                 </td>
                 <td>
-                  {row.speakers.map((sp) => (
-                    <div key={sp.speaker}>
-                      <b>{sp.speaker}</b>
+                  {row.scenes.map((sp) => (
+                    <div key={sp.scene}>
+                      <b>{sp.scene}</b>
                       {sp.description && (
                         <span className="muted" lang="km">
                           {' '}

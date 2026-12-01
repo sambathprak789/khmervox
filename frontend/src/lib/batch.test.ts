@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import cases from '../../../tests/validation_cases.json';
 import example from '../../../examples/batch.example.jsonc?raw';
-import { effectiveSampleId, partialSpeakers, stripJsonc, validateBatch } from './batch';
+import { effectiveSpeakerId, partialScenes, stripJsonc, validateBatch } from './batch';
 
 interface Case {
   name: string;
@@ -14,7 +14,7 @@ interface Case {
   error_prefix?: string;
   warnings: string[];
   ok: boolean;
-  speakers?: unknown;
+  scenes?: unknown;
 }
 
 describe('shared validation cases', () => {
@@ -34,8 +34,8 @@ describe('shared validation cases', () => {
       }
       expect(r.warnings).toEqual(c.warnings);
       expect(r.ok).toBe(c.ok);
-      if (c.ok) expect(r.speakers).toEqual(c.speakers);
-      else expect(r.speakers).toBeNull();
+      if (c.ok) expect(r.scenes).toEqual(c.scenes);
+      else expect(r.scenes).toBeNull();
     });
   }
 });
@@ -54,21 +54,22 @@ describe('batch helpers', () => {
     expect(JSON.parse(out)).toEqual([1]);
   });
 
-  it('effectiveSampleId', () => {
-    expect(effectiveSampleId({ speaker: 'male', sample: 'voice_1' })).toBe('voice_1');
-    expect(effectiveSampleId({ speaker: 'male', sample: null })).toBe('auto_male');
+  it('effectiveSpeakerId', () => {
+    expect(effectiveSpeakerId({ scene: 'male', speaker: 'voice_1' })).toBe('voice_1');
+    expect(effectiveSpeakerId({ scene: 'male', speaker: null })).toBe('auto_male');
   });
 });
 
-describe('partialSpeakers', () => {
-  it('reads speakers from JSON that still has errors', () => {
+describe('partialScenes', () => {
+  it('reads scenes from JSON that still has errors', () => {
     const text =
-      '[{"speaker":"male","sample":"voice_1","scripts":[{"text":"","output":"x"}]},' +
-      '{"speaker":"bad name","sample":"v"},{"speaker":"kid","description":" k "},{"speaker":"f","sample":"a/b"}]';
-    expect(partialSpeakers(text).map((s) => [s.speaker, s.sample, s.description])).toEqual([
+      '[{"scene":"male","speaker":"voice_1","scripts":[{"text":"","output":"x"}]},' +
+      '{"scene":"bad name","speaker":"v"},{"scene":"kid","description":" k "},{"scene":"f","speaker":"a/b"},' +
+      '{"speaker":"old","sample":"v"}]';
+    expect(partialScenes(text).map((s) => [s.scene, s.speaker, s.description])).toEqual([
       ['male', 'voice_1', null],
       ['kid', null, 'k'],
     ]);
-    expect(partialSpeakers('[oops')).toEqual([]);
+    expect(partialScenes('[oops')).toEqual([]);
   });
 });

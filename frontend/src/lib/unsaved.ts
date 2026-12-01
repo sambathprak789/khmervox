@@ -8,7 +8,7 @@ import { loadStored, saveStored } from './storage';
  */
 export function filesVersion(job: Job): string {
   const parts: string[] = [];
-  for (const sp of job.speakers)
+  for (const sp of job.scenes)
     for (const sc of sp.scripts)
       if (sc.status === 'done') parts.push(`${sc.output}:${sc.attempts}`);
   return parts.join('|');

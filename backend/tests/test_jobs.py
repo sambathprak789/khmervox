@@ -31,13 +31,13 @@ def slow_engine() -> FakeEngine:
     return e
 
 
-def batch(*speakers: dict) -> str:
-    return json.dumps(list(speakers), ensure_ascii=False)
+def batch(*scenes: dict) -> str:
+    return json.dumps(list(scenes), ensure_ascii=False)
 
 
-def speaker(name: str, n: int, **kw) -> dict:  # type: ignore[no-untyped-def]
+def scene(name: str, n: int, **kw) -> dict:  # type: ignore[no-untyped-def]
     d = {
-        "speaker": name,
+        "scene": name,
         "description": f"voice of {name}",
         "scripts": [{"text": f"សួស្ដី {i}", "output": f"{name[0]}_{i:04d}.wav"} for i in range(1, n + 1)],
     }
@@ -56,12 +56,12 @@ def wait_job(c: TestClient, job_id: str, timeout: float = 10) -> dict:
 
 
 def scripts_of(job: dict) -> dict[str, dict]:
-    return {sc["output"]: sc for sp in job["speakers"] for sc in sp["scripts"]}
+    return {sc["output"]: sc for sp in job["scenes"] for sc in sp["scripts"]}
 
 
 def test_design_once_then_clone(settings: Settings, engine: FakeEngine) -> None:
     c = make_client(settings, engine)
-    r = c.post("/batch", content=batch(speaker("male", 3, sample="voice_1", seed=7)))
+    r = c.post("/batch", content=batch(scene("male", 3, speaker="voice_1", seed=7)))
     assert r.status_code == 202, r.text
     job = wait_job(c, r.json()["job_id"])
     sc = scripts_of(job)
@@ -84,8 +84,8 @@ def test_design_once_then_clone(settings: Settings, engine: FakeEngine) -> None:
 
 def test_auto_sample_id_and_default_seed(settings: Settings, engine: FakeEngine) -> None:
     c = make_client(settings, engine)
-    job = wait_job(c, c.post("/batch", content=batch(speaker("kid", 2))).json()["job_id"])
-    assert job["speakers"][0]["sample_id"] == "auto_kid"
+    job = wait_job(c, c.post("/batch", content=batch(scene("kid", 2))).json()["job_id"])
+    assert job["scenes"][0]["speaker_id"] == "auto_kid"
     assert engine.calls[0].seed == 42
     assert [s["id"] for s in c.get("/samples").json()["samples"]] == ["auto_kid"]
 
@@ -93,15 +93,15 @@ def test_auto_sample_id_and_default_seed(settings: Settings, engine: FakeEngine)
 def test_uploaded_sample_is_cloned(settings: Settings, engine: FakeEngine) -> None:
     c = make_client(settings, engine)
     upload(c, "voice_1", tone_bytes(4))  # no transcript
-    job = wait_job(c, c.post("/batch", content=batch(speaker("male", 2, sample="voice_1"))).json()["job_id"])
+    job = wait_job(c, c.post("/batch", content=batch(scene("male", 2, speaker="voice_1"))).json()["job_id"])
     assert {s["mode"] for s in scripts_of(job).values()} == {"clone"}
-    assert job["speakers"][0]["mode"] == "clone"
+    assert job["scenes"][0]["mode"] == "clone"
     assert engine.calls[0].prompt_text is None
 
 
 def test_files_and_job_json(settings: Settings, engine: FakeEngine) -> None:
     c = make_client(settings, engine)
-    body = batch(speaker("male", 2, sample="voice_1"), speaker("female", 1, sample="voice_2"))
+    body = batch(scene("male", 2, speaker="voice_1"), scene("female", 1, speaker="voice_2"))
     job_id = c.post("/batch", content=body.encode("utf-8")).json()["job_id"]
     job = wait_job(c, job_id)
     d = settings.output_dir / job_id
@@ -111,11 +111,11 @@ def test_files_and_job_json(settings: Settings, engine: FakeEngine) -> None:
     on_disk = json.loads((d / "job.json").read_text("utf-8"))
     assert on_disk["counts"] == job["counts"]
     assert "សួស្ដី 1" in (d / "job.json").read_text("utf-8")  # UTF-8, not \\u escapes
-    assert [sp["counts"]["done"] for sp in job["speakers"]] == [2, 1]
+    assert [sp["counts"]["done"] for sp in job["scenes"]] == [2, 1]
 
 
 def test_server_validates_again(client: TestClient) -> None:
-    r = client.post("/batch", content='[{"speaker":"male","scripts":[{"text":"","output":"a.mp3"}]}]')
+    r = client.post("/batch", content='[{"scene":"male","scripts":[{"text":"","output":"a.mp3"}]}]')
     assert r.status_code == 422
     body = r.json()
     assert body["error"] == "The batch has 3 problems."
@@ -123,7 +123,7 @@ def test_server_validates_again(client: TestClient) -> None:
 
 
 def test_jsonc_body_and_warnings(client: TestClient) -> None:
-    text = '// c\n[{"speaker":"m","description":"d","x":1,"scripts":[{"text":"a","output":"a.wav",},],},]'
+    text = '// c\n[{"scene":"m","description":"d","x":1,"scripts":[{"text":"a","output":"a.wav",},],},]'
     r = client.post("/batch", content=text)
     assert r.status_code == 202
     assert r.json()["warnings"] == ['m: unknown field "x" (ignored)']
@@ -138,15 +138,15 @@ def test_too_large_and_not_utf8(settings: Settings, engine: FakeEngine) -> None:
 
 def test_low_disk_is_refused(settings: Settings, engine: FakeEngine) -> None:
     s = Settings(**{**settings.__dict__, "min_free_disk_gb": 10**9})
-    r = make_client(s, engine).post("/batch", content=batch(speaker("m", 1)))
+    r = make_client(s, engine).post("/batch", content=batch(scene("m", 1)))
     assert r.status_code == 507
     assert "Not enough disk space" in r.json()["error"]
 
 
 def test_only_one_active_job_then_cancel(settings: Settings, slow_engine: FakeEngine) -> None:
     c = make_client(settings, slow_engine)
-    job_id = c.post("/batch", content=batch(speaker("male", 10))).json()["job_id"]
-    r = c.post("/batch", content=batch(speaker("other", 1)))
+    job_id = c.post("/batch", content=batch(scene("male", 10))).json()["job_id"]
+    r = c.post("/batch", content=batch(scene("other", 1)))
     assert r.status_code == 409
     assert r.json()["job_id"] == job_id
     time.sleep(0.12)
@@ -158,12 +158,12 @@ def test_only_one_active_job_then_cancel(settings: Settings, slow_engine: FakeEn
     assert any(s["status"] == "done" for s in sc)
     assert job["progress"] == 100 and snap["counts"]["pending"] == 0
     # Now a new job can start.
-    assert c.post("/batch", content=batch(speaker("other", 1))).status_code == 202
+    assert c.post("/batch", content=batch(scene("other", 1))).status_code == 202
 
 
 def test_regenerate_item(settings: Settings, engine: FakeEngine) -> None:
     c = make_client(settings, engine)
-    job_id = c.post("/batch", content=batch(speaker("male", 2))).json()["job_id"]
+    job_id = c.post("/batch", content=batch(scene("male", 2))).json()["job_id"]
     wait_job(c, job_id)
     r = c.post(f"/batch/{job_id}/item/m_0002.wav")
     assert r.status_code == 202 and r.json()["status"] == "pending"
@@ -176,7 +176,7 @@ def test_regenerate_item(settings: Settings, engine: FakeEngine) -> None:
 
 def test_regenerate_while_pending_is_409(settings: Settings, slow_engine: FakeEngine) -> None:
     c = make_client(settings, slow_engine)
-    job_id = c.post("/batch", content=batch(speaker("male", 5))).json()["job_id"]
+    job_id = c.post("/batch", content=batch(scene("male", 5))).json()["job_id"]
     assert c.post(f"/batch/{job_id}/item/m_0005.wav").status_code == 409
     wait_job(c, job_id)
 
@@ -193,7 +193,7 @@ def test_new_sample_is_used_by_pending_scripts(settings: Settings) -> None:
     engine.load()
     c = make_client(settings, engine)
     upload(c, "voice_1", tone_bytes(4))
-    job_id = c.post("/batch", content=batch(speaker("male", 3, sample="voice_1"))).json()["job_id"]
+    job_id = c.post("/batch", content=batch(scene("male", 3, speaker="voice_1"))).json()["job_id"]
     time.sleep(0.1)  # script 1 is running (clone, no transcript)
     upload(c, "voice_1", tone_bytes(5), transcript="hello")  # replaced during the job
     gate.set()
@@ -212,7 +212,7 @@ def test_failed_script_does_not_stop_the_job(settings: Settings) -> None:
     engine = Flaky()
     engine.load()
     c = make_client(settings, engine)
-    job = wait_job(c, c.post("/batch", content=batch(speaker("male", 3))).json()["job_id"])
+    job = wait_job(c, c.post("/batch", content=batch(scene("male", 3))).json()["job_id"])
     sc = scripts_of(job)
     assert sc["m_0002.wav"]["status"] == "error"
     assert sc["m_0002.wav"]["error"].startswith("GPU out of memory")
@@ -222,7 +222,7 @@ def test_failed_script_does_not_stop_the_job(settings: Settings) -> None:
 def test_sample_in_use_cannot_be_deleted(settings: Settings, slow_engine: FakeEngine) -> None:
     c = make_client(settings, slow_engine)
     upload(c, "voice_1", tone_bytes(4))
-    job_id = c.post("/batch", content=batch(speaker("male", 6, sample="voice_1"))).json()["job_id"]
+    job_id = c.post("/batch", content=batch(scene("male", 6, speaker="voice_1"))).json()["job_id"]
     assert c.delete("/samples/voice_1").status_code == 409
     wait_job(c, job_id)
     assert c.delete("/samples/voice_1").status_code == 200
@@ -230,7 +230,7 @@ def test_sample_in_use_cannot_be_deleted(settings: Settings, slow_engine: FakeEn
 
 def test_interactive_tts_goes_before_batch(settings: Settings, slow_engine: FakeEngine) -> None:
     c = make_client(settings, slow_engine)
-    job_id = c.post("/batch", content=batch(speaker("male", 8))).json()["job_id"]
+    job_id = c.post("/batch", content=batch(scene("male", 8))).json()["job_id"]
     time.sleep(0.08)
     task_id = c.post("/tts", json={"text": "INTERACTIVE"}).json()["task_id"]
     while c.get(f"/tts/tasks/{task_id}").json()["status"] != "done":
@@ -245,7 +245,7 @@ def test_interactive_tts_goes_before_batch(settings: Settings, slow_engine: Fake
 def test_current_and_unknown(client: TestClient) -> None:
     r = client.get("/batch/current")
     assert r.status_code == 200 and r.json() is None
-    job_id = client.post("/batch", content=batch(speaker("m", 1))).json()["job_id"]
+    job_id = client.post("/batch", content=batch(scene("m", 1))).json()["job_id"]
     assert client.get("/batch/current").json()["job_id"] == job_id
     assert client.get("/batch/nope").status_code == 404
     assert client.post("/batch/nope/cancel").status_code == 404
@@ -257,7 +257,14 @@ def test_batch_needs_login(anon: TestClient) -> None:
 
 
 def test_job_id_format(client: TestClient, settings: Settings) -> None:
-    job_id = client.post("/batch", content=batch(speaker("m", 1))).json()["job_id"]
+    job_id = client.post("/batch", content=batch(scene("m", 1))).json()["job_id"]
     date, hm, rnd = job_id.split("-")
     assert len(date) == 8 and len(hm) == 4 and len(rnd) == 4
     assert Path(settings.output_dir / job_id).is_dir()
+
+
+def test_old_format_is_refused(client: TestClient) -> None:
+    old = '[{"speaker":"male","sample":"voice_1","scripts":[{"text":"a","output":"a.wav"}]}]'
+    r = client.post("/batch", content=old)
+    assert r.status_code == 422
+    assert r.json()["details"] == ['male: old format: rename "speaker" to "scene" and "sample" to "speaker"']

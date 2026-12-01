@@ -1,6 +1,6 @@
 import { fileUrl } from '../api/client';
 import type { ScriptStatus, VoiceMode } from '../api/types';
-import type { TableSpeaker } from '../lib/table';
+import type { TableScene } from '../lib/table';
 import { formatDuration } from '../lib/text';
 
 const MODE_LABEL: Record<VoiceMode, string> = {
@@ -19,27 +19,30 @@ export function StatusPill({ status }: { status: ScriptStatus }) {
 }
 
 interface Props {
-  speakers: TableSpeaker[];
+  scenes: TableScene[];
   /** Set when the table shows a job: rows can be played, downloaded and generated again. */
   jobId?: string;
   onRegenerate?: (output: string) => void;
 }
 
-/** Results grouped by speaker (spec 2.3 D3, D6, D7): playable and downloadable once done. */
-export function ResultsTable({ speakers, jobId, onRegenerate }: Props) {
+/** Results grouped by scene (spec 2.3 D3, D6, D7): playable and downloadable once done. */
+export function ResultsTable({ scenes, jobId, onRegenerate }: Props) {
   return (
     <section className="card">
       <h2 className="card__title">Results</h2>
-      {speakers.map((sp) => (
-        <div key={sp.speaker} className="speaker-group">
+      {scenes.map((sp) => (
+        <div key={sp.scene} className="speaker-group">
           <div className="speaker-group__head">
             <h3>
-              {sp.speaker}/{' '}
+              {sp.scene}/{' '}
               <span className="muted small">
                 {sp.counts.done} / {sp.counts.total} done
                 {sp.counts.error > 0 && ` · ${sp.counts.error} error`}
               </span>
             </h3>
+            <span className="muted small">
+              speaker <code>{sp.speaker_id}</code>
+            </span>
             {sp.description && (
               <span className="muted" lang="km">
                 {sp.description}

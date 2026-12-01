@@ -1,5 +1,8 @@
 """Batch JSON: JSONC parsing and validation (spec 5.4).
 
+Format: an array of scenes ``{"scene", "description", "speaker", "seed", "scripts"}``;
+"scene" is the folder name, "speaker" the id of a saved reference voice.
+
 The frontend has the same rules in ``frontend/src/lib/batch.ts``. Both are tested against
 ``tests/validation_cases.json`` so they give the same messages, word for word.
 """
@@ -16,10 +19,10 @@ MAX_DESCRIPTION_CHARS = 300
 MAX_NAME_CHARS = 64
 MAX_OUTPUT_CHARS = 128
 
-NAME_RE = re.compile(r"^[A-Za-z0-9_-]+$")  # speaker (folder name) and sample id
+NAME_RE = re.compile(r"^[A-Za-z0-9_-]+$")  # scene (folder name) and speaker (voice id)
 OUTPUT_RE = re.compile(r"^[A-Za-z0-9_.-]+$")  # file name, no folders
 
-SPEAKER_KEYS = ("speaker", "description", "sample", "seed", "scripts")
+SCENE_KEYS = ("scene", "description", "speaker", "seed", "scripts")
 SCRIPT_KEYS = ("text", "output")
 
 
@@ -74,7 +77,7 @@ def strip_jsonc(text: str) -> str:
 class ValidationResult:
     errors: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
-    speakers: list[dict[str, Any]] | None = None  # normalized batch, only when there are no errors
+    scenes: list[dict[str, Any]] | None = None  # normalized batch, only when there are no errors
     script_count: int = 0
 
     @property
@@ -86,7 +89,7 @@ class ValidationResult:
             "ok": self.ok,
             "errors": self.errors,
             "warnings": self.warnings,
-            "speakers": self.speakers,
+            "scenes": self.scenes,
             "script_count": self.script_count,
         }
 
@@ -135,60 +138,71 @@ def validate_data(
 ) -> None:
     err, warn = res.errors.append, res.warnings.append
     if not isinstance(data, list):
-        err('The JSON must be an array of speakers: [ { "speaker": ..., "scripts": [...] } ]')
+        err('The JSON must be an array of scenes: [ { "scene": ..., "scripts": [...] } ]')
         return
     if not data:
-        err("The array is empty: add at least one speaker")
+        err("The array is empty: add at least one scene")
         return
 
-    speakers: list[dict[str, Any]] = []
-    seen_speakers: dict[str, str] = {}  # lower-case name -> where
+    scenes: list[dict[str, Any]] = []
+    seen_scenes: dict[str, str] = {}  # lower-case name -> where
     seen_outputs: dict[str, str] = {}  # lower-case output -> where
     total = 0
 
     for si, sp in enumerate(data):
-        name = sp.get("speaker") if isinstance(sp, dict) else None
-        sw = name if isinstance(name, str) and name.strip() else f"speaker #{si + 1}"
+        name = sp.get("scene") if isinstance(sp, dict) else None
+        sw = name if isinstance(name, str) and name.strip() else f"scene #{si + 1}"
         if not isinstance(sp, dict):
             err(f"{sw}: must be an object")
             continue
+        if "sample" in sp:
+            # Before December 2026 the keys were "speaker" (now "scene") and "sample" (now "speaker").
+            old = sp.get("speaker")
+            ow = old if isinstance(old, str) and old.strip() and "scene" not in sp else sw
+            err(f'{ow}: old format: rename "speaker" to "scene" and "sample" to "speaker"')
+            continue
 
-        # speaker name
+        # scene name
         good_name = False
-        if "speaker" not in sp:
-            err(f'{sw}: "speaker" is missing')
+        if "scene" not in sp:
+            hint = (
+                ' (the old "speaker" key is now "scene"; "speaker" is the voice id)'
+                if "speaker" in sp
+                else ""
+            )
+            err(f'{sw}: "scene" is missing{hint}')
         elif not isinstance(name, str):
-            err(f'{sw}: "speaker" must be text')
+            err(f'{sw}: "scene" must be text')
         elif not name.strip():
-            err(f'{sw}: "speaker" is empty')
+            err(f'{sw}: "scene" is empty')
         elif _text_len(name) > MAX_NAME_CHARS:
-            err(f'{sw}: "speaker" is longer than {MAX_NAME_CHARS} characters')
+            err(f'{sw}: "scene" is longer than {MAX_NAME_CHARS} characters')
         elif not NAME_RE.fullmatch(name):
-            err(f'{sw}: "speaker" may only use letters, digits, _ or - (it is a folder name)')
+            err(f'{sw}: "scene" may only use letters, digits, _ or - (it is a folder name)')
         else:
             good_name = True
             key = name.lower()
-            if key in seen_speakers:
-                err(f"{sw}: duplicate speaker name (also {seen_speakers[key]})")
+            if key in seen_scenes:
+                err(f"{sw}: duplicate scene name (also {seen_scenes[key]})")
             else:
-                seen_speakers[key] = f"speaker #{si + 1}"
+                seen_scenes[key] = f"scene #{si + 1}"
 
         for k in sp:
-            if k not in SPEAKER_KEYS:
+            if k not in SCENE_KEYS:
                 warn(f'{sw}: unknown field "{k}" (ignored)')
 
-        # sample
-        sample = sp.get("sample")
-        sample_ok = False
-        if sample is not None:
-            if not isinstance(sample, str):
-                err(f'{sw}: "sample" must be text')
-            elif not sample.strip():
-                sample = None
-            elif _text_len(sample) > MAX_NAME_CHARS or not NAME_RE.fullmatch(sample):
-                err(f'{sw}: "sample" may only use letters, digits, _ or - (max {MAX_NAME_CHARS} characters)')
+        # speaker: the id of a saved reference voice
+        voice = sp.get("speaker")
+        voice_ok = False
+        if voice is not None:
+            if not isinstance(voice, str):
+                err(f'{sw}: "speaker" must be text')
+            elif not voice.strip():
+                voice = None
+            elif _text_len(voice) > MAX_NAME_CHARS or not NAME_RE.fullmatch(voice):
+                err(f'{sw}: "speaker" may only use letters, digits, _ or - (max {MAX_NAME_CHARS} characters)')
             else:
-                sample_ok = True
+                voice_ok = True
 
         # description
         desc = sp.get("description")
@@ -210,13 +224,13 @@ def validate_data(
             err(f'{sw}: "seed" must be a whole number from 0 to {MAX_SEED}')
             seed = None
 
-        # a voice is needed: uploaded sample audio, or a description
-        has_audio = sample_ok and sample in samples_with_audio
-        if not has_audio and not desc_text and (sample is None or sample_ok):
-            if sample is None:
-                err(f'{sw}: no voice: add a "sample" with uploaded audio, or a "description"')
+        # a voice is needed: uploaded speaker audio, or a description
+        has_audio = voice_ok and voice in samples_with_audio
+        if not has_audio and not desc_text and (voice is None or voice_ok):
+            if voice is None:
+                err(f'{sw}: no voice: add a "speaker" with uploaded audio, or a "description"')
             else:
-                err(f'{sw}: no voice: sample "{sample}" has no uploaded audio and there is no description')
+                err(f'{sw}: no voice: speaker "{voice}" has no uploaded audio and there is no description')
 
         # scripts
         scripts = sp.get("scripts")
@@ -277,11 +291,11 @@ def validate_data(
                         norm_scripts.append({"text": text.strip(), "output": out})
 
         if good_name:
-            speakers.append(
+            scenes.append(
                 {
-                    "speaker": name,
+                    "scene": name,
                     "description": desc_text or None,
-                    "sample": sample if sample_ok else None,
+                    "speaker": voice if voice_ok else None,
                     "seed": int(seed) if seed is not None else None,
                     "scripts": norm_scripts,
                 }
@@ -291,4 +305,4 @@ def validate_data(
     if total > max_scripts:
         err(f"Too many scripts: {total} (max {max_scripts})")
     if not res.errors:
-        res.speakers = speakers
+        res.scenes = scenes
