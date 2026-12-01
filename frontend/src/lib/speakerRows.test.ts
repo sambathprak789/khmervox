@@ -6,6 +6,7 @@ import { speakerRows } from './speakerRows';
 const sc = (scene: string, speaker: string | null, description: string | null): BatchScene => ({
   scene,
   speaker,
+  speaker_id: speaker ?? `auto_${scene}`,
   description,
   seed: null,
   scripts: [],

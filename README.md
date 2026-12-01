@@ -83,7 +83,8 @@ See [`examples/batch.example.jsonc`](examples/batch.example.jsonc) (or press **L
 - `//` and `/* */` comments and trailing commas are allowed.
 - Every script needs `text` (max 1,000 characters) and `output`: a `.wav` file name, unique in the whole batch, using letters, digits, `_ - .` only (no folders, no `..`).
 - A scene needs a `speaker` with uploaded audio, or a `description`.
-- Scene names and outputs are compared without case (`m_01.wav` and `M_01.WAV` clash), because they become file and folder names.
+- **One scene, several speakers**: repeat the scene in several entries (one per speaker or description); all their files go into the same folder. Every entry with a `description` but no `speaker` gets its own designed voice: `auto_<scene>`, then `auto_<scene>_2`, `auto_<scene>_3`, …; messages call the entries `market #1`, `market #2`, …
+- A repeated scene must be spelled exactly the same (`market`, not `Market`). Outputs are compared without case (`m_01.wav` and `M_01.WAV` clash), because they become file and folder names.
 - Unknown fields are reported as warnings and ignored. At most 5,000 scripts and 5 MB.
 - The old key names (`"speaker"` for the folder, `"sample"` for the voice) are refused with a message telling you to rename them.
 
@@ -91,7 +92,7 @@ See [`examples/batch.example.jsonc`](examples/batch.example.jsonc) (or press **L
 
 Paste or **Upload .json**, then **Validate**. Every problem is listed at once, e.g. `male › script 2 (m_0002.wav): duplicate output`. The server checks the batch again when you press **Generate all**.
 
-The **Speakers** panel has one row per speaker id (a saved sample): ✅ uploaded, ⚠️ will use the description, or ❌ missing. Upload (with an optional transcript), replace, play or delete it there; the batch is checked again right away. A scene without `"speaker"` uses the id `auto_<scene>`. Speakers are the same saved samples as in the Clone voice tab.
+The **Speakers** panel has one row per speaker id (a saved sample): ✅ uploaded, ⚠️ will use the description, or ❌ missing. Upload (with an optional transcript), replace, play or delete it there; the batch is checked again right away. An entry without `"speaker"` uses the id `auto_<scene>` (`auto_<scene>_2`, … for more entries of the same scene). Speakers are the same saved samples as in the Clone voice tab.
 
 ### 3. Generate
 

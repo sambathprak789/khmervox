@@ -30,8 +30,8 @@ export function ResultsTable({ scenes, jobId, onRegenerate }: Props) {
   return (
     <section className="card">
       <h2 className="card__title">Results</h2>
-      {scenes.map((sp) => (
-        <div key={sp.scene} className="speaker-group">
+      {scenes.map((sp, i) => (
+        <div key={`${sp.scene}-${i}`} className="speaker-group">
           <div className="speaker-group__head">
             <h3>
               {sp.scene}/{' '}

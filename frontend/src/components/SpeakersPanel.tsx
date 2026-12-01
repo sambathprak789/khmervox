@@ -68,8 +68,8 @@ export function SpeakersPanel({ scenes, samples, maxUploadMb }: Props) {
                   {row.auto && <div className="muted small">no "speaker" in JSON</div>}
                 </td>
                 <td>
-                  {row.scenes.map((sp) => (
-                    <div key={sp.scene}>
+                  {row.scenes.map((sp, i) => (
+                    <div key={`${sp.scene}-${i}`}>
                       <b>{sp.scene}</b>
                       {sp.description && (
                         <span className="muted" lang="km">

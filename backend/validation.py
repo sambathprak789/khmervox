@@ -145,13 +145,28 @@ def validate_data(
         return
 
     scenes: list[dict[str, Any]] = []
-    seen_scenes: dict[str, str] = {}  # lower-case name -> where
+    seen_scenes: dict[str, str] = {}  # lower-case name -> first spelling
     seen_outputs: dict[str, str] = {}  # lower-case output -> where
+    auto_ids: dict[str, str] = {}  # lower-case automatic speaker id -> where
+    auto_count: dict[str, int] = {}  # lower-case scene -> entries without "speaker" so far
     total = 0
+
+    # A scene may appear in several entries (e.g. one per speaker); they share one folder.
+    # Messages then say "market #2" for the second "market" entry.
+    scene_total: dict[str, int] = {}
+    for sp in data:
+        nm = sp.get("scene") if isinstance(sp, dict) else None
+        if isinstance(nm, str) and nm.strip():
+            scene_total[nm.lower()] = scene_total.get(nm.lower(), 0) + 1
+    scene_seen: dict[str, int] = {}
 
     for si, sp in enumerate(data):
         name = sp.get("scene") if isinstance(sp, dict) else None
-        sw = name if isinstance(name, str) and name.strip() else f"scene #{si + 1}"
+        if isinstance(name, str) and name.strip():
+            nth = scene_seen[name.lower()] = scene_seen.get(name.lower(), 0) + 1
+            sw = f"{name} #{nth}" if scene_total[name.lower()] > 1 else name
+        else:
+            sw = f"scene #{si + 1}"
         if not isinstance(sp, dict):
             err(f"{sw}: must be an object")
             continue
@@ -180,12 +195,12 @@ def validate_data(
         elif not NAME_RE.fullmatch(name):
             err(f'{sw}: "scene" may only use letters, digits, _ or - (it is a folder name)')
         else:
-            good_name = True
             key = name.lower()
-            if key in seen_scenes:
-                err(f"{sw}: duplicate scene name (also {seen_scenes[key]})")
+            first = seen_scenes.setdefault(key, name)
+            if first != name:
+                err(f'{sw}: "scene" must be spelled exactly like "{first}" (same folder)')
             else:
-                seen_scenes[key] = f"scene #{si + 1}"
+                good_name = True
 
         for k in sp:
             if k not in SCENE_KEYS:
@@ -231,6 +246,20 @@ def validate_data(
                 err(f'{sw}: no voice: add a "speaker" with uploaded audio, or a "description"')
             else:
                 err(f'{sw}: no voice: speaker "{voice}" has no uploaded audio and there is no description')
+
+        # The voice id: "speaker", or an automatic one per entry for voice design (spec 5.3):
+        # auto_<scene> for the first entry of a scene without "speaker", then auto_<scene>_2, ...
+        speaker_id = voice if voice_ok else None
+        if good_name and speaker_id is None:
+            k = auto_count[name.lower()] = auto_count.get(name.lower(), 0) + 1
+            speaker_id = f"auto_{name}" if k == 1 else f"auto_{name}_{k}"
+            if speaker_id.lower() in auto_ids:
+                err(
+                    f'{sw}: the automatic speaker id "{speaker_id}" is also used by '
+                    f'{auto_ids[speaker_id.lower()]}: add a "speaker"'
+                )
+            else:
+                auto_ids[speaker_id.lower()] = sw
 
         # scripts
         scripts = sp.get("scripts")
@@ -296,6 +325,7 @@ def validate_data(
                     "scene": name,
                     "description": desc_text or None,
                     "speaker": voice if voice_ok else None,
+                    "speaker_id": speaker_id,
                     "seed": int(seed) if seed is not None else None,
                     "scripts": norm_scripts,
                 }

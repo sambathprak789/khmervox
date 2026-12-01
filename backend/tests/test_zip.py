@@ -112,3 +112,29 @@ def test_stream_zip_large_file_in_chunks(tmp_path) -> None:  # type: ignore[no-u
     assert len(chunks) >= 3  # bytes leave while the ZIP is being written
     zf = zipfile.ZipFile(io.BytesIO(b"".join(chunks)))
     assert zf.read("s/a.wav") == p.read_bytes()
+
+
+def test_same_scene_several_speakers_one_folder(settings: Settings, engine: FakeEngine) -> None:
+    c = make_client(settings, engine)
+    upload(c, "voice_1", tone_bytes(4), transcript="សួស្ដី")
+    body = json.dumps(
+        [
+            {"scene": "market", "description": "man", "scripts": [{"text": "a 1", "output": "mk_1.wav"}]},
+            {"scene": "market", "speaker": "voice_1", "scripts": [{"text": "b 2", "output": "mk_2.wav"}]},
+            {"scene": "market", "description": "woman", "scripts": [{"text": "c 3", "output": "mk_3.wav"}]},
+        ]
+    )
+    job_id = c.post("/batch", content=body).json()["job_id"]
+    job = wait_job(c, job_id)
+    assert [s["speaker_id"] for s in job["scenes"]] == ["auto_market", "voice_1", "auto_market_2"]
+    zf = zipfile.ZipFile(io.BytesIO(c.get(f"/batch/{job_id}/zip").content))
+    assert sorted(zf.namelist()) == ["manifest.json", "market/mk_1.wav", "market/mk_2.wav", "market/mk_3.wav"]
+    manifest = json.loads(zf.read("manifest.json"))
+    assert [(m["scene"], m["speaker"], m["mode"]) for m in manifest] == [
+        ("market", "auto_market", "design"),
+        ("market", "voice_1", "clone_transcript"),
+        ("market", "auto_market_2", "design"),
+    ]
+    # Each description got its own designed voice.
+    ids = {s["id"] for s in c.get("/samples").json()["samples"]}
+    assert {"auto_market", "auto_market_2", "voice_1"} <= ids

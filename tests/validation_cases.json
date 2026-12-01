@@ -11,6 +11,7 @@
         "scene": "male",
         "description": "សម្លេងបុរស អាយុ ២៥-៣០ ឆ្នាំ",
         "speaker": "voice_1",
+        "speaker_id": "voice_1",
         "seed": 42,
         "scripts": [
           {
@@ -27,6 +28,7 @@
         "scene": "female",
         "description": "សម្លេងស្រី អាយុ ៣០-៣៥ ឆ្នាំ",
         "speaker": "voice_2",
+        "speaker_id": "voice_2",
         "seed": null,
         "scripts": [
           {
@@ -52,6 +54,7 @@
         "scene": "male",
         "description": "សម្លេងបុរស អាយុ ២៥-៣០ ឆ្នាំ",
         "speaker": "voice_1",
+        "speaker_id": "voice_1",
         "seed": 42,
         "scripts": [
           {
@@ -68,6 +71,7 @@
         "scene": "female",
         "description": "សម្លេងស្រី អាយុ ៣០-៣៥ ឆ្នាំ",
         "speaker": "voice_2",
+        "speaker_id": "voice_2",
         "seed": null,
         "scripts": [
           {
@@ -90,6 +94,7 @@
         "scene": "m",
         "description": "d",
         "speaker": null,
+        "speaker_id": "auto_m",
         "seed": null,
         "scripts": [
           {
@@ -112,6 +117,7 @@
         "scene": "m",
         "description": "x /* y */ \"q\" //z",
         "speaker": null,
+        "speaker_id": "auto_m",
         "seed": null,
         "scripts": [
           {
@@ -134,6 +140,7 @@
         "scene": "m",
         "description": "d",
         "speaker": null,
+        "speaker_id": "auto_m",
         "seed": null,
         "scripts": [
           {
@@ -228,11 +235,117 @@
     "ok": false
   },
   {
-    "name": "duplicate scene (ignores case)",
+    "name": "same scene spelled differently",
     "input": "[\n {\n  \"scene\": \"male\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"សួស្ដី\",\n    \"output\": \"m_0001.wav\"\n   }\n  ]\n },\n {\n  \"scene\": \"Male\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"a\",\n    \"output\": \"m_0002.wav\"\n   }\n  ]\n }\n]",
     "samples_with_audio": [],
     "errors": [
-      "Male: duplicate scene name (also scene #1)"
+      "Male #2: \"scene\" must be spelled exactly like \"male\" (same folder)"
+    ],
+    "warnings": [],
+    "ok": false
+  },
+  {
+    "name": "same scene, two speakers: one folder",
+    "input": "[\n {\n  \"scene\": \"market\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"a\",\n    \"output\": \"mk_1.wav\"\n   }\n  ],\n  \"speaker\": \"voice_1\"\n },\n {\n  \"scene\": \"market\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"b\",\n    \"output\": \"mk_2.wav\"\n   }\n  ],\n  \"speaker\": \"voice_2\"\n }\n]",
+    "samples_with_audio": [],
+    "errors": [],
+    "warnings": [],
+    "ok": true,
+    "scenes": [
+      {
+        "scene": "market",
+        "description": "សម្លេងបុរស",
+        "speaker": "voice_1",
+        "speaker_id": "voice_1",
+        "seed": null,
+        "scripts": [
+          {
+            "text": "a",
+            "output": "mk_1.wav"
+          }
+        ]
+      },
+      {
+        "scene": "market",
+        "description": "សម្លេងបុរស",
+        "speaker": "voice_2",
+        "speaker_id": "voice_2",
+        "seed": null,
+        "scripts": [
+          {
+            "text": "b",
+            "output": "mk_2.wav"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "same scene, two descriptions: one voice each",
+    "input": "[\n {\n  \"scene\": \"market\",\n  \"description\": \"man\",\n  \"scripts\": [\n   {\n    \"text\": \"a\",\n    \"output\": \"mk_1.wav\"\n   }\n  ]\n },\n {\n  \"scene\": \"market\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"b\",\n    \"output\": \"mk_2.wav\"\n   }\n  ],\n  \"speaker\": \"voice_1\"\n },\n {\n  \"scene\": \"market\",\n  \"description\": \"woman\",\n  \"scripts\": [\n   {\n    \"text\": \"c\",\n    \"output\": \"mk_3.wav\"\n   }\n  ]\n }\n]",
+    "samples_with_audio": [],
+    "errors": [],
+    "warnings": [],
+    "ok": true,
+    "scenes": [
+      {
+        "scene": "market",
+        "description": "man",
+        "speaker": null,
+        "speaker_id": "auto_market",
+        "seed": null,
+        "scripts": [
+          {
+            "text": "a",
+            "output": "mk_1.wav"
+          }
+        ]
+      },
+      {
+        "scene": "market",
+        "description": "សម្លេងបុរស",
+        "speaker": "voice_1",
+        "speaker_id": "voice_1",
+        "seed": null,
+        "scripts": [
+          {
+            "text": "b",
+            "output": "mk_2.wav"
+          }
+        ]
+      },
+      {
+        "scene": "market",
+        "description": "woman",
+        "speaker": null,
+        "speaker_id": "auto_market_2",
+        "seed": null,
+        "scripts": [
+          {
+            "text": "c",
+            "output": "mk_3.wav"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "same scene: messages name the entry",
+    "input": "[\n {\n  \"scene\": \"market\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"a\",\n    \"output\": \"mk_1.wav\"\n   }\n  ]\n },\n {\n  \"scene\": \"market\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"\",\n    \"output\": \"mk_1.wav\"\n   }\n  ]\n }\n]",
+    "samples_with_audio": [],
+    "errors": [
+      "market #2 › script 1 (mk_1.wav): \"text\" is empty",
+      "market #2 › script 1 (mk_1.wav): duplicate output (also market #1 › script 1 (mk_1.wav))"
+    ],
+    "warnings": [],
+    "ok": false
+  },
+  {
+    "name": "automatic speaker ids that clash",
+    "input": "[\n {\n  \"scene\": \"market\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"a\",\n    \"output\": \"a1.wav\"\n   }\n  ]\n },\n {\n  \"scene\": \"market\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"a\",\n    \"output\": \"a2.wav\"\n   }\n  ]\n },\n {\n  \"scene\": \"market_2\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"a\",\n    \"output\": \"a3.wav\"\n   }\n  ]\n }\n]",
+    "samples_with_audio": [],
+    "errors": [
+      "market_2: the automatic speaker id \"auto_market_2\" is also used by market #2: add a \"speaker\""
     ],
     "warnings": [],
     "ok": false
@@ -293,6 +406,7 @@
         "scene": "male",
         "description": null,
         "speaker": "voice_9",
+        "speaker_id": "voice_9",
         "seed": null,
         "scripts": [
           {
@@ -315,6 +429,7 @@
         "scene": "male",
         "description": "សម្លេងបុរស",
         "speaker": null,
+        "speaker_id": "auto_male",
         "seed": null,
         "scripts": [
           {
@@ -372,6 +487,7 @@
         "scene": "male",
         "description": "សម្លេងបុរស",
         "speaker": null,
+        "speaker_id": "auto_male",
         "seed": 0,
         "scripts": [
           {
@@ -384,6 +500,7 @@
         "scene": "b",
         "description": "សម្លេងបុរស",
         "speaker": null,
+        "speaker_id": "auto_b",
         "seed": 2147483647,
         "scripts": [
           {
@@ -406,6 +523,7 @@
         "scene": "m",
         "description": "d",
         "speaker": null,
+        "speaker_id": "auto_m",
         "seed": 42,
         "scripts": [
           {
@@ -443,6 +561,7 @@
         "scene": "male",
         "description": "សម្លេងបុរស",
         "speaker": null,
+        "speaker_id": "auto_male",
         "seed": null,
         "scripts": [
           {
@@ -496,6 +615,7 @@
         "scene": "male",
         "description": "សម្លេងបុរស",
         "speaker": null,
+        "speaker_id": "auto_male",
         "seed": null,
         "scripts": [
           {
@@ -531,6 +651,7 @@
         "scene": "male",
         "description": "សម្លេងបុរស",
         "speaker": null,
+        "speaker_id": "auto_male",
         "seed": null,
         "scripts": [
           {
@@ -564,6 +685,7 @@
         "scene": "male",
         "description": "សម្លេងបុរស",
         "speaker": null,
+        "speaker_id": "auto_male",
         "seed": null,
         "scripts": [
           {

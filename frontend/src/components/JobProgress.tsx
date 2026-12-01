@@ -8,6 +8,10 @@ interface Props {
 /** Overall progress bar + per-scene counts (spec 2.3 D5). */
 export function JobProgress({ job, onCancel }: Props) {
   const { counts } = job;
+  // Scenes with several entries (one per speaker) also show which speaker.
+  const repeated = new Set(
+    job.scenes.map((s) => s.scene).filter((n, i, all) => all.indexOf(n) !== i),
+  );
   const active = job.status !== 'finished';
   const label =
     job.status === 'queued' ? 'Queued' : job.status === 'running' ? 'Generating' : 'Finished';
@@ -52,9 +56,11 @@ export function JobProgress({ job, onCancel }: Props) {
         <span className="muted">of {counts.total}</span>
       </div>
       <div className="job__speakers small">
-        {job.scenes.map((sp) => (
-          <span key={sp.scene}>
-            <b>{sp.scene}</b> {sp.counts.done}/{sp.counts.total}
+        {job.scenes.map((sp, i) => (
+          <span key={`${sp.scene}-${i}`}>
+            <b>{sp.scene}</b>
+            {repeated.has(sp.scene) && <span className="muted"> · {sp.speaker_id}</span>}{' '}
+            {sp.counts.done}/{sp.counts.total}
             {sp.counts.error > 0 && <span className="c-error"> ({sp.counts.error} error)</span>}
           </span>
         ))}
