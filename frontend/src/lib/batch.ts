@@ -4,13 +4,19 @@
 // Mirrors backend/validation.py; both are tested against tests/validation_cases.json,
 // so the browser and the server give the same messages, word for word.
 
+import {
+  hasInvisible,
+  MAX_NAME_CHARS,
+  MAX_OUTPUT_BYTES,
+  MAX_OUTPUT_CHARS,
+  NAME_RE,
+  nfc,
+  OUTPUT_RE,
+  utf8Bytes,
+} from './names';
+
 export const MAX_SEED = 2147483647;
 export const MAX_DESCRIPTION_CHARS = 300;
-export const MAX_NAME_CHARS = 64;
-export const MAX_OUTPUT_CHARS = 128;
-
-const NAME_RE = /^[A-Za-z0-9_-]+$/;
-const OUTPUT_RE = /^[A-Za-z0-9_.-]+$/;
 const SCENE_KEYS = ['scene', 'description', 'speaker', 'seed', 'scripts'];
 const SCRIPT_KEYS = ['text', 'output'];
 
@@ -104,6 +110,8 @@ export function parseJsonc(text: string): unknown {
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isStr = (v: unknown): v is string => typeof v === 'string';
+/** Names are compared and stored in Unicode NFC (same Khmer name, one folder). */
+const norm = (v: unknown): unknown => (isStr(v) ? nfc(v) : v);
 
 export function validateBatch(
   text: string,
@@ -157,7 +165,7 @@ function validateData(
   // Messages then say "market #2" for the second "market" entry.
   const sceneTotal = new Map<string, number>();
   for (const sp of data) {
-    const nm = isObj(sp) ? sp.scene : undefined;
+    const nm = isObj(sp) ? norm(sp.scene) : undefined;
     if (isStr(nm) && nm.trim())
       sceneTotal.set(nm.toLowerCase(), (sceneTotal.get(nm.toLowerCase()) ?? 0) + 1);
   }
@@ -166,7 +174,7 @@ function validateData(
   let total = 0;
 
   data.forEach((sp: unknown, si: number) => {
-    const name = isObj(sp) ? sp.scene : undefined;
+    const name = isObj(sp) ? norm(sp.scene) : undefined;
     let sw = `scene #${si + 1}`;
     if (isStr(name) && name.trim()) {
       const nth = (sceneSeen.get(name.toLowerCase()) ?? 0) + 1;
@@ -194,8 +202,12 @@ function validateData(
     else if (!name.trim()) err(`${sw}: "scene" is empty`);
     else if (len(name) > MAX_NAME_CHARS)
       err(`${sw}: "scene" is longer than ${MAX_NAME_CHARS} characters`);
+    else if (hasInvisible(name))
+      err(`${sw}: "scene" contains an invisible character (e.g. a zero-width space): retype it`);
     else if (!NAME_RE.test(name))
-      err(`${sw}: "scene" may only use letters, digits, _ or - (it is a folder name)`);
+      err(
+        `${sw}: "scene" may only use Latin or Khmer letters, digits, _ or - (no spaces; it is a folder name)`,
+      );
     else {
       const key = name.toLowerCase();
       if (!seenScenes.has(key)) seenScenes.set(key, name);
@@ -210,14 +222,18 @@ function validateData(
     }
 
     // speaker: the id of a saved reference voice
-    let voice: unknown = sp.speaker ?? null;
+    let voice: unknown = norm(sp.speaker ?? null);
     let voiceOk = false;
     if (voice !== null) {
       if (!isStr(voice)) err(`${sw}: "speaker" must be text`);
       else if (!voice.trim()) voice = null;
+      else if (hasInvisible(voice))
+        err(
+          `${sw}: "speaker" contains an invisible character (e.g. a zero-width space): retype it`,
+        );
       else if (len(voice) > MAX_NAME_CHARS || !NAME_RE.test(voice))
         err(
-          `${sw}: "speaker" may only use letters, digits, _ or - (max ${MAX_NAME_CHARS} characters)`,
+          `${sw}: "speaker" may only use Latin or Khmer letters, digits, _ or - (no spaces, max ${MAX_NAME_CHARS} characters)`,
         );
       else voiceOk = true;
     }
@@ -284,7 +300,7 @@ function validateData(
     }
 
     scripts.forEach((sc: unknown, ki: number) => {
-      const out = isObj(sc) ? sc.output : undefined;
+      const out = isObj(sc) ? norm(sc.output) : undefined;
       const w = `${sw} › script ${ki + 1}` + (isStr(out) && out ? ` (${out})` : '');
       total++;
       if (!isObj(sc)) {
@@ -307,11 +323,19 @@ function validateData(
       else if (!out) err(`${w}: "output" is empty`);
       else if (len(out) > MAX_OUTPUT_CHARS)
         err(`${w}: "output" is longer than ${MAX_OUTPUT_CHARS} characters`);
+      else if (utf8Bytes(out) > MAX_OUTPUT_BYTES)
+        err(
+          `${w}: "output" is too long for a file name (${utf8Bytes(out)} bytes in UTF-8, max ${MAX_OUTPUT_BYTES})`,
+        );
+      else if (hasInvisible(out))
+        err(`${w}: "output" contains an invisible character (e.g. a zero-width space): retype it`);
       else if (!OUTPUT_RE.test(out))
-        err(`${w}: "output" may only use letters, digits, _ - and . (no folders)`);
+        err(
+          `${w}: "output" may only use Latin or Khmer letters, digits, _ - and . (no spaces or folders)`,
+        );
       else if (out.includes('..')) err(`${w}: "output" must not contain ".."`);
       else if (!out.toLowerCase().endsWith('.wav')) err(`${w}: "output" must end with .wav`);
-      else if (out.length === 4) err(`${w}: "output" needs a name before .wav`);
+      else if (len(out) === 4) err(`${w}: "output" needs a name before .wav`);
       else {
         const key = out.toLowerCase();
         const prev = seenOutputs.get(key);
@@ -360,26 +384,28 @@ export function partialScenes(text: string): BatchScene[] {
   const out: BatchScene[] = [];
   const spelling = new Map<string, string>();
   const autoCount = new Map<string, number>();
-  for (const sp of data) {
-    if (!isObj(sp) || 'sample' in sp) continue; // old format: fix the JSON first
-    if (!isStr(sp.scene) || !NAME_RE.test(sp.scene) || len(sp.scene) > MAX_NAME_CHARS) continue;
-    const key = sp.scene.toLowerCase();
-    if (!spelling.has(key)) spelling.set(key, sp.scene);
-    if (spelling.get(key) !== sp.scene) continue; // spelled differently: fix the JSON first
+  for (const raw of data) {
+    if (!isObj(raw) || 'sample' in raw) continue; // old format: fix the JSON first
+    const scene = norm(raw.scene);
+    const speaker = norm(raw.speaker);
+    if (!isStr(scene) || !NAME_RE.test(scene) || len(scene) > MAX_NAME_CHARS) continue;
+    const key = scene.toLowerCase();
+    if (!spelling.has(key)) spelling.set(key, scene);
+    if (spelling.get(key) !== scene) continue; // spelled differently: fix the JSON first
     const voice =
-      isStr(sp.speaker) && NAME_RE.test(sp.speaker.trim()) && len(sp.speaker) <= MAX_NAME_CHARS
-        ? sp.speaker.trim()
+      isStr(speaker) && NAME_RE.test(speaker.trim()) && len(speaker) <= MAX_NAME_CHARS
+        ? speaker.trim()
         : null;
-    if (isStr(sp.speaker) && sp.speaker.trim() && voice === null) continue; // invalid id
+    if (isStr(speaker) && speaker.trim() && voice === null) continue; // invalid id
     let speakerId = voice;
     if (speakerId === null) {
-      const k = (autoCount.get(key) ?? 0) + 1;
-      autoCount.set(key, k);
-      speakerId = k === 1 ? `auto_${sp.scene}` : `auto_${sp.scene}_${k}`;
+      const n = (autoCount.get(key) ?? 0) + 1;
+      autoCount.set(key, n);
+      speakerId = n === 1 ? `auto_${scene}` : `auto_${scene}_${n}`;
     }
     out.push({
-      scene: sp.scene,
-      description: isStr(sp.description) && sp.description.trim() ? sp.description.trim() : null,
+      scene,
+      description: isStr(raw.description) && raw.description.trim() ? raw.description.trim() : null,
       speaker: voice,
       speaker_id: speakerId,
       seed: null,

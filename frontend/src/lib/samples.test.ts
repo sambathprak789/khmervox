@@ -15,7 +15,8 @@ describe('sample ids', () => {
   it('matches the backend rule', () => {
     expect(isValidSampleId('voice_1')).toBe(true);
     expect(isValidSampleId('A-b_9')).toBe(true);
-    for (const bad of ['', 'a/b', '../x', 'voice 1', 'ក', 'x'.repeat(65)]) {
+    expect(isValidSampleId('សុខា_១')).toBe(true);
+    for (const bad of ['', 'a/b', '../x', 'voice 1', 'សុ ខា', 'សុខា។', 'សុ\u200bខា', 'x'.repeat(65)]) {
       expect(isValidSampleId(bad)).toBe(false);
     }
   });

@@ -101,7 +101,7 @@ def test_duration_warning(client: TestClient, seconds: float, word: str) -> None
     assert r.json()["warning"].startswith(word)
 
 
-@pytest.mark.parametrize("bad", ["", "a/b", "../x", "voice 1", "ក", "x" * 65])
+@pytest.mark.parametrize("bad", ["", "a/b", "../x", "voice 1", "សុ ខា", "សុខា។", "x" * 65])
 def test_bad_sample_id(client: TestClient, bad: str) -> None:
     r = upload(client, bad, tone_bytes(4))
     assert r.status_code == 422
@@ -269,3 +269,28 @@ def test_delete_bad_id(client: TestClient) -> None:
 
 def test_delete_needs_login(anon: TestClient) -> None:
     assert anon.delete("/samples/voice_1").status_code == 401
+
+
+# ----- Khmer ids -----
+
+
+def test_khmer_sample_id(client: TestClient, settings: Settings) -> None:
+    r = upload(client, "សុខា_១", tone_bytes(4))
+    assert r.status_code == 201, r.text
+    assert (settings.samples_dir / "សុខា_១.wav").is_file()
+    assert [s["id"] for s in client.get("/samples").json()["samples"]] == ["សុខា_១"]
+    assert client.get("/samples/សុខា_១/audio").status_code == 200
+    assert client.delete("/samples/សុខា_១").status_code == 200
+
+
+def test_sample_id_with_zero_width_space(client: TestClient) -> None:
+    r = upload(client, "សុ\u200bខា", tone_bytes(4))
+    assert r.status_code == 422
+    assert "invisible character" in r.json()["error"]
+
+
+def test_sample_id_is_nfc_normalized(client: TestClient, settings: Settings) -> None:
+    # Same name with the combining marks in another order: one sample.
+    upload(client, "ក\u17dd\u17d2ក", tone_bytes(4))
+    assert (settings.samples_dir / "ក\u17d2\u17ddក.wav").is_file()
+    assert client.get("/samples/ក\u17dd\u17d2ក/audio").status_code == 200

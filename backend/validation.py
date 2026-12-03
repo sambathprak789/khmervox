@@ -10,17 +10,21 @@ The frontend has the same rules in ``frontend/src/lib/batch.ts``. Both are teste
 from __future__ import annotations
 
 import json
-import re
 from dataclasses import dataclass, field
 from typing import Any
 
+from .names import (
+    MAX_NAME_CHARS,
+    MAX_OUTPUT_BYTES,
+    MAX_OUTPUT_CHARS,
+    NAME_RE,  # scene (folder name) and speaker (voice id): Latin or Khmer
+    OUTPUT_RE,  # file name, no folders
+    has_invisible,
+    nfc,
+)
+
 MAX_SEED = 2**31 - 1
 MAX_DESCRIPTION_CHARS = 300
-MAX_NAME_CHARS = 64
-MAX_OUTPUT_CHARS = 128
-
-NAME_RE = re.compile(r"^[A-Za-z0-9_-]+$")  # scene (folder name) and speaker (voice id)
-OUTPUT_RE = re.compile(r"^[A-Za-z0-9_.-]+$")  # file name, no folders
 
 SCENE_KEYS = ("scene", "description", "speaker", "seed", "scripts")
 SCRIPT_KEYS = ("text", "output")
@@ -100,6 +104,11 @@ def _is_int(v: Any) -> bool:
     return isinstance(v, int) or (isinstance(v, float) and v.is_integer())
 
 
+def _norm(v: Any) -> Any:
+    """Names are compared and stored in Unicode NFC (same Khmer name, one folder)."""
+    return nfc(v) if isinstance(v, str) else v
+
+
 def _text_len(s: str) -> int:
     return len(s)  # code points, same as Array.from(s).length in the frontend
 
@@ -155,13 +164,13 @@ def validate_data(
     # Messages then say "market #2" for the second "market" entry.
     scene_total: dict[str, int] = {}
     for sp in data:
-        nm = sp.get("scene") if isinstance(sp, dict) else None
+        nm = _norm(sp.get("scene")) if isinstance(sp, dict) else None
         if isinstance(nm, str) and nm.strip():
             scene_total[nm.lower()] = scene_total.get(nm.lower(), 0) + 1
     scene_seen: dict[str, int] = {}
 
     for si, sp in enumerate(data):
-        name = sp.get("scene") if isinstance(sp, dict) else None
+        name = _norm(sp.get("scene")) if isinstance(sp, dict) else None
         if isinstance(name, str) and name.strip():
             nth = scene_seen[name.lower()] = scene_seen.get(name.lower(), 0) + 1
             sw = f"{name} #{nth}" if scene_total[name.lower()] > 1 else name
@@ -192,8 +201,13 @@ def validate_data(
             err(f'{sw}: "scene" is empty')
         elif _text_len(name) > MAX_NAME_CHARS:
             err(f'{sw}: "scene" is longer than {MAX_NAME_CHARS} characters')
+        elif has_invisible(name):
+            err(f'{sw}: "scene" contains an invisible character (e.g. a zero-width space): retype it')
         elif not NAME_RE.fullmatch(name):
-            err(f'{sw}: "scene" may only use letters, digits, _ or - (it is a folder name)')
+            err(
+                f'{sw}: "scene" may only use Latin or Khmer letters, digits, _ or - '
+                "(no spaces; it is a folder name)"
+            )
         else:
             key = name.lower()
             first = seen_scenes.setdefault(key, name)
@@ -207,15 +221,20 @@ def validate_data(
                 warn(f'{sw}: unknown field "{k}" (ignored)')
 
         # speaker: the id of a saved reference voice
-        voice = sp.get("speaker")
+        voice = _norm(sp.get("speaker"))
         voice_ok = False
         if voice is not None:
             if not isinstance(voice, str):
                 err(f'{sw}: "speaker" must be text')
             elif not voice.strip():
                 voice = None
+            elif has_invisible(voice):
+                err(f'{sw}: "speaker" contains an invisible character (e.g. a zero-width space): retype it')
             elif _text_len(voice) > MAX_NAME_CHARS or not NAME_RE.fullmatch(voice):
-                err(f'{sw}: "speaker" may only use letters, digits, _ or - (max {MAX_NAME_CHARS} characters)')
+                err(
+                    f'{sw}: "speaker" may only use Latin or Khmer letters, digits, _ or - '
+                    f"(no spaces, max {MAX_NAME_CHARS} characters)"
+                )
             else:
                 voice_ok = True
 
@@ -274,7 +293,7 @@ def validate_data(
             err(f'{sw}: "scripts" is empty')
 
         for ki, sc in enumerate(scripts):
-            out = sc.get("output") if isinstance(sc, dict) else None
+            out = _norm(sc.get("output")) if isinstance(sc, dict) else None
             w = f"{sw} › script {ki + 1}" + (f" ({out})" if isinstance(out, str) and out else "")
             total += 1
             if not isinstance(sc, dict):
@@ -302,8 +321,18 @@ def validate_data(
                 err(f'{w}: "output" is empty')
             elif _text_len(out) > MAX_OUTPUT_CHARS:
                 err(f'{w}: "output" is longer than {MAX_OUTPUT_CHARS} characters')
+            elif len(out.encode("utf-8")) > MAX_OUTPUT_BYTES:
+                err(
+                    f'{w}: "output" is too long for a file name '
+                    f"({len(out.encode('utf-8'))} bytes in UTF-8, max {MAX_OUTPUT_BYTES})"
+                )
+            elif has_invisible(out):
+                err(f'{w}: "output" contains an invisible character (e.g. a zero-width space): retype it')
             elif not OUTPUT_RE.fullmatch(out):
-                err(f'{w}: "output" may only use letters, digits, _ - and . (no folders)')
+                err(
+                    f'{w}: "output" may only use Latin or Khmer letters, digits, _ - and . '
+                    "(no spaces or folders)"
+                )
             elif ".." in out:
                 err(f'{w}: "output" must not contain ".."')
             elif not out.lower().endswith(".wav"):

@@ -66,7 +66,7 @@ A reference in another language (e.g. Chinese) still copies the timbre, but the 
 ```jsonc
 [
   {
-    "scene": "male",                           // folder name in the ZIP: letters, digits, _ or -
+    "scene": "male",                           // folder name in the ZIP (Latin or Khmer, e.g. "ផ្សារ")
     "description": "សម្លេងបុរស អាយុ ២៥-៣០ ឆ្នាំ", // used when the speaker has no uploaded audio
     "speaker": "voice_1",                      // the voice: id of a saved sample (reference voice)
     "seed": 42,                                // optional, for voice design
@@ -81,7 +81,8 @@ A reference in another language (e.g. Chinese) still copies the timbre, but the 
 See [`examples/batch.example.jsonc`](examples/batch.example.jsonc) (or press **Load example**). Rules:
 
 - `//` and `/* */` comments and trailing commas are allowed.
-- Every script needs `text` (max 1,000 characters) and `output`: a `.wav` file name, unique in the whole batch, using letters, digits, `_ - .` only (no folders, no `..`).
+- Every script needs `text` (max 1,000 characters) and `output`: a `.wav` file name, unique in the whole batch (no folders, no `..`).
+- **Names** (`scene`, `speaker`, `output`) may use Latin or **Khmer** letters (consonants, vowel signs, coeng), digits (`0–9`, `០–៩`), `_` and `-` (and `.` in `output`), e.g. `"scene": "ផ្សារ"`, `"speaker": "សុខា"`, `"output": "ផ្សារ_០០០១.wav"`. Not allowed: spaces, Khmer punctuation (`។ ៕ ៖ ៗ`), and invisible characters such as the zero-width space that often hides in copied Khmer text (the message says so: retype the name). Names are compared in Unicode NFC, so the same Khmer name typed with its marks in a different order is still one folder. `output` is limited to 240 bytes in UTF-8 (a Khmer character takes 3).
 - A scene needs a `speaker` with uploaded audio, or a `description`.
 - **One scene, several speakers**: repeat the scene in several entries (one per speaker or description); all their files go into the same folder. Every entry with a `description` but no `speaker` gets its own designed voice: `auto_<scene>`, then `auto_<scene>_2`, `auto_<scene>_3`, …; messages call the entries `market #1`, `market #2`, …
 - A repeated scene must be spelled exactly the same (`market`, not `Market`). Outputs are compared without case (`m_01.wav` and `M_01.WAV` clash), because they become file and folder names.
