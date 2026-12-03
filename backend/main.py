@@ -90,6 +90,11 @@ class TtsBody(BaseModel):
     seed: int | None = None
 
 
+class SampleCopyBody(BaseModel):
+    from_id: str
+    to_id: str
+
+
 class SampleFromTaskBody(BaseModel):
     task_id: str
     id: str
@@ -349,6 +354,13 @@ def create_app(settings: Settings, engine: TTSEngine) -> FastAPI:
         transcript = body.transcript if body.transcript is not None else task.text
         sample = samples.save(body.id, task.path, transcript, source="generated")
         log.info("sample %s saved from %s", sample.id, task.path.name)
+        return sample.to_json()
+
+    @app.post("/samples/copy", status_code=201)
+    def copy_sample(body: SampleCopyBody) -> dict[str, Any]:
+        """Let a speaker use a saved voice under its own id (Speakers panel: "Use saved…")."""
+        sample = samples.copy(body.from_id, body.to_id)
+        log.info("sample %s copied from %s", sample.id, body.from_id)
         return sample.to_json()
 
     @app.delete("/samples/{sample_id}")

@@ -93,7 +93,7 @@ See [`examples/batch.example.jsonc`](examples/batch.example.jsonc) (or press **L
 
 Paste or **Upload .json**, then **Validate**. Every problem is listed at once, e.g. `male › script 2 (m_0002.wav): duplicate output`. The server checks the batch again when you press **Generate all**.
 
-The **Speakers** panel has one row per speaker id (a saved sample): ✅ uploaded, ⚠️ will use the description, or ❌ missing. Upload (with an optional transcript), replace, play or delete it there; the batch is checked again right away. An entry without `"speaker"` uses the id `auto_<scene>` (`auto_<scene>_2`, … for more entries of the same scene). Speakers are the same saved samples as in the Clone voice tab.
+The **Speakers** panel has one row per speaker id (a saved sample): ✅ uploaded, ⚠️ will use the description, or ❌ missing. Upload (with an optional transcript), replace, play or delete it there; the batch is checked again right away. **Use saved…** gives a speaker the voice of a saved sample with another name (e.g. `voice_1` for `សុខា`): the voice and its transcript are copied to the speaker's id, the original stays as it is, and the JSON does not change. An entry without `"speaker"` uses the id `auto_<scene>` (`auto_<scene>_2`, … for more entries of the same scene). Speakers are the same saved samples as in the Clone voice tab.
 
 ### 3. Generate
 
@@ -150,6 +150,7 @@ All endpoints need the session cookie. Errors are `{"error": "...", "details": [
 | `GET /tts/tasks/{task_id}` · `/audio` | task status · WAV |
 | `GET /samples` · `POST /samples` | list · upload (`id`, `audio`, `transcript?`) |
 | `POST /samples/from-task` | save a finished clip as a sample |
+| `POST /samples/copy` | `{from_id, to_id}`: copy a saved sample to another id |
 | `GET /samples/{id}/audio` · `DELETE /samples/{id}` | play · delete |
 | `POST /batch` | batch JSON (JSONC) → `202 {job_id, warnings}` |
 | `GET /batch/current` · `GET /batch/{job_id}` | newest job · job status |

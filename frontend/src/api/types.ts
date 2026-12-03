@@ -51,8 +51,8 @@ export interface Sample {
   duration_sec: number;
   warning: string | null;
   uploaded_at: string;
-  /** upload = uploaded file · generated = "Save as sample" · auto = batch voice design (M5) */
-  source: 'upload' | 'generated' | 'auto';
+  /** upload = uploaded file · generated = "Save as sample" · auto = batch voice design · copy = "Use saved…" */
+  source: 'upload' | 'generated' | 'auto' | 'copy';
 }
 
 export interface Script {

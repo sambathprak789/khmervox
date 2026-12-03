@@ -277,3 +277,12 @@ export async function restoreTask(
     throw err;
   }
 }
+
+/** Use a saved sample under another id (Speakers panel "Use saved…"), replacing ``toId``. */
+export function copySample(fromId: string, toId: string): Promise<Sample> {
+  return apiJson<Sample>('/samples/copy', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ from_id: fromId, to_id: toId }),
+  });
+}

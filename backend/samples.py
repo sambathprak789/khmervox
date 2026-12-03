@@ -30,7 +30,7 @@ IDEAL_MIN_SEC = 3.0
 IDEAL_MAX_SEC = 30.0
 MAX_TRANSCRIPT_CHARS = 1000
 
-SampleSource = Literal["upload", "generated", "auto"]
+SampleSource = Literal["upload", "generated", "auto", "copy"]
 
 
 class SampleError(Exception):
@@ -178,6 +178,37 @@ class SampleStore:
             }
             (self.dir / f"{sample_id}.json").write_text(json.dumps(meta), "utf-8")
         sample = self.get(sample_id)
+        assert sample is not None
+        return sample
+
+    def copy(self, from_id: str, to_id: str) -> Sample:
+        """Use a saved sample under another id (e.g. voice_1 -> សុខា), replacing ``to_id``.
+
+        The copy is independent: changing or deleting one does not touch the other.
+        """
+        from_id, to_id = check_sample_id(from_id), check_sample_id(to_id)
+        if from_id == to_id:
+            raise SampleError("Choose a different sample to copy from.")
+        src = self.get(from_id)
+        if src is None:
+            raise SampleError(f"No saved sample named {from_id!r}.", status=404)
+        with self._lock:
+            tmp = self.dir / f".{to_id}.{secrets.token_hex(4)}.wav"
+            shutil.copyfile(self.wav_path(from_id), tmp)
+            os.replace(tmp, self.wav_path(to_id))
+            txt = self.dir / f"{to_id}.txt"
+            if src.transcript:
+                txt.write_text(src.transcript, "utf-8")
+            else:
+                txt.unlink(missing_ok=True)
+            meta = {
+                "duration_sec": src.duration_sec,
+                "uploaded_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                "source": "copy",
+                "copied_from": from_id,
+            }
+            (self.dir / f"{to_id}.json").write_text(json.dumps(meta, ensure_ascii=False), "utf-8")
+        sample = self.get(to_id)
         assert sample is not None
         return sample
 
