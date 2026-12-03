@@ -226,7 +226,7 @@
     "input": "[\n {\n  \"scene\": \"ma le\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"a\",\n    \"output\": \"s0.wav\"\n   }\n  ]\n },\n {\n  \"scene\": \"\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"a\",\n    \"output\": \"s1.wav\"\n   }\n  ]\n },\n {\n  \"scene\": 5,\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"a\",\n    \"output\": \"s2.wav\"\n   }\n  ]\n },\n {\n  \"scene\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"a\",\n    \"output\": \"s3.wav\"\n   }\n  ]\n },\n {\n  \"scene\": \"ok-Name_1\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"a\",\n    \"output\": \"s4.wav\"\n   }\n  ]\n }\n]",
     "samples_with_audio": [],
     "errors": [
-      "ma le: \"scene\" may only use letters, digits, _ or - (it is a folder name)",
+      "ma le: \"scene\" may only use Latin or Khmer letters, digits, _ or - (no spaces; it is a folder name)",
       "scene #2: \"scene\" is empty",
       "scene #3: \"scene\" must be text",
       "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx: \"scene\" is longer than 64 characters"
@@ -366,7 +366,7 @@
     "input": "[\n {\n  \"scene\": \"male\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"សួស្ដី\",\n    \"output\": \"m_0001.wav\"\n   }\n  ],\n  \"speaker\": \"voice 1\"\n },\n {\n  \"scene\": \"b\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"a\",\n    \"output\": \"b.wav\"\n   }\n  ],\n  \"speaker\": 3\n }\n]",
     "samples_with_audio": [],
     "errors": [
-      "male: \"speaker\" may only use letters, digits, _ or - (max 64 characters)",
+      "male: \"speaker\" may only use Latin or Khmer letters, digits, _ or - (no spaces, max 64 characters)",
       "b: \"speaker\" must be text"
     ],
     "warnings": [],
@@ -584,6 +584,95 @@
     "ok": false
   },
   {
+    "name": "Khmer scene, speaker and output",
+    "input": "[\n {\n  \"scene\": \"ផ្សារ\",\n  \"description\": null,\n  \"scripts\": [\n   {\n    \"text\": \"សួស្ដី\",\n    \"output\": \"ផ្សារ_០០០១.wav\"\n   }\n  ],\n  \"speaker\": \"សុខា_១\"\n }\n]",
+    "samples_with_audio": [
+      "សុខា_១"
+    ],
+    "errors": [],
+    "warnings": [],
+    "ok": true,
+    "scenes": [
+      {
+        "scene": "ផ្សារ",
+        "description": null,
+        "speaker": "សុខា_១",
+        "speaker_id": "សុខា_១",
+        "seed": null,
+        "scripts": [
+          {
+            "text": "សួស្ដី",
+            "output": "ផ្សារ_០០០១.wav"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "Khmer names: no spaces, punctuation or invisible characters",
+    "input": "[\n {\n  \"scene\": \"ផ្សារ ថ្មី\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"a\",\n    \"output\": \"a1.wav\"\n   }\n  ]\n },\n {\n  \"scene\": \"ផ្សារ។\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"a\",\n    \"output\": \"a2.wav\"\n   }\n  ]\n },\n {\n  \"scene\": \"ផ្​សារ\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"a\",\n    \"output\": \"a3.wav\"\n   }\n  ]\n },\n {\n  \"scene\": \"b\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"a\",\n    \"output\": \"a4.wav\"\n   }\n  ],\n  \"speaker\": \"សុ ខា\"\n },\n {\n  \"scene\": \"c\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"a\",\n    \"output\": \"a5.wav\"\n   }\n  ],\n  \"speaker\": \"សុ​ខា\"\n },\n {\n  \"scene\": \"d\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"a\",\n    \"output\": \"ផ្សារ ១.wav\"\n   },\n   {\n    \"text\": \"a\",\n    \"output\": \"ផ្​សារ.wav\"\n   }\n  ]\n }\n]",
+    "samples_with_audio": [],
+    "errors": [
+      "ផ្សារ ថ្មី: \"scene\" may only use Latin or Khmer letters, digits, _ or - (no spaces; it is a folder name)",
+      "ផ្សារ។: \"scene\" may only use Latin or Khmer letters, digits, _ or - (no spaces; it is a folder name)",
+      "ផ្​សារ: \"scene\" contains an invisible character (e.g. a zero-width space): retype it",
+      "b: \"speaker\" may only use Latin or Khmer letters, digits, _ or - (no spaces, max 64 characters)",
+      "c: \"speaker\" contains an invisible character (e.g. a zero-width space): retype it",
+      "d › script 1 (ផ្សារ ១.wav): \"output\" may only use Latin or Khmer letters, digits, _ - and . (no spaces or folders)",
+      "d › script 2 (ផ្​សារ.wav): \"output\" contains an invisible character (e.g. a zero-width space): retype it"
+    ],
+    "warnings": [],
+    "ok": false
+  },
+  {
+    "name": "Khmer names are NFC-normalized (same scene, one folder)",
+    "input": "[\n {\n  \"scene\": \"ក្៝ក\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"a\",\n    \"output\": \"k1.wav\"\n   }\n  ]\n },\n {\n  \"scene\": \"ក្៝ក\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"a\",\n    \"output\": \"k2.wav\"\n   }\n  ],\n  \"speaker\": \"v\"\n }\n]",
+    "samples_with_audio": [
+      "v"
+    ],
+    "errors": [],
+    "warnings": [],
+    "ok": true,
+    "scenes": [
+      {
+        "scene": "ក្៝ក",
+        "description": "សម្លេងបុរស",
+        "speaker": null,
+        "speaker_id": "auto_ក្៝ក",
+        "seed": null,
+        "scripts": [
+          {
+            "text": "a",
+            "output": "k1.wav"
+          }
+        ]
+      },
+      {
+        "scene": "ក្៝ក",
+        "description": "សម្លេងបុរស",
+        "speaker": "v",
+        "speaker_id": "v",
+        "seed": null,
+        "scripts": [
+          {
+            "text": "a",
+            "output": "k2.wav"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "Khmer output too long in bytes",
+    "input": "[\n {\n  \"scene\": \"male\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"a\",\n    \"output\": \"កកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកក.wav\"\n   }\n  ]\n }\n]",
+    "samples_with_audio": [],
+    "errors": [
+      "male › script 1 (កកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកកក.wav): \"output\" is too long for a file name (244 bytes in UTF-8, max 240)"
+    ],
+    "warnings": [],
+    "ok": false
+  },
+  {
     "name": "script rules: output",
     "input": "[\n {\n  \"scene\": \"male\",\n  \"description\": \"សម្លេងបុរស\",\n  \"scripts\": [\n   {\n    \"text\": \"a\"\n   },\n   {\n    \"text\": \"a\",\n    \"output\": 7\n   },\n   {\n    \"text\": \"a\",\n    \"output\": \"\"\n   },\n   {\n    \"text\": \"a\",\n    \"output\": \"x/y.wav\"\n   },\n   {\n    \"text\": \"a\",\n    \"output\": \"..\\\\\\\\x.wav\"\n   },\n   {\n    \"text\": \"a\",\n    \"output\": \"a..b.wav\"\n   },\n   {\n    \"text\": \"a\",\n    \"output\": \"a.mp3\"\n   },\n   {\n    \"text\": \"a\",\n    \"output\": \".wav\"\n   },\n   {\n    \"text\": \"a\",\n    \"output\": \"a b.wav\"\n   },\n   {\n    \"text\": \"a\",\n    \"output\": \"ក.wav\"\n   },\n   {\n    \"text\": \"a\",\n    \"output\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.wav\"\n   }\n  ]\n }\n]",
     "samples_with_audio": [],
@@ -591,13 +680,12 @@
       "male › script 1: \"output\" is missing",
       "male › script 2: \"output\" must be text",
       "male › script 3: \"output\" is empty",
-      "male › script 4 (x/y.wav): \"output\" may only use letters, digits, _ - and . (no folders)",
-      "male › script 5 (..\\\\x.wav): \"output\" may only use letters, digits, _ - and . (no folders)",
+      "male › script 4 (x/y.wav): \"output\" may only use Latin or Khmer letters, digits, _ - and . (no spaces or folders)",
+      "male › script 5 (..\\\\x.wav): \"output\" may only use Latin or Khmer letters, digits, _ - and . (no spaces or folders)",
       "male › script 6 (a..b.wav): \"output\" must not contain \"..\"",
       "male › script 7 (a.mp3): \"output\" must end with .wav",
       "male › script 8 (.wav): \"output\" needs a name before .wav",
-      "male › script 9 (a b.wav): \"output\" may only use letters, digits, _ - and . (no folders)",
-      "male › script 10 (ក.wav): \"output\" may only use letters, digits, _ - and . (no folders)",
+      "male › script 9 (a b.wav): \"output\" may only use Latin or Khmer letters, digits, _ - and . (no spaces or folders)",
       "male › script 11 (xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.wav): \"output\" is longer than 128 characters"
     ],
     "warnings": [],

@@ -24,7 +24,7 @@ export function SaveAsSample({ result, samples }: Props) {
   if (!result.taskId) return null;
   const taskId = result.taskId;
 
-  const trimmedId = id.trim();
+  const trimmedId = id.trim().normalize('NFC');
   const validId = isValidSampleId(trimmedId);
   const exists = samples.samples.some((s) => s.id === trimmedId);
 
@@ -76,6 +76,7 @@ export function SaveAsSample({ result, samples }: Props) {
           <span className="field__label">Sample id</span>
           <input
             type="text"
+            lang="km"
             value={id}
             onChange={(e) => setId(e.target.value)}
             aria-invalid={!validId}
@@ -85,8 +86,8 @@ export function SaveAsSample({ result, samples }: Props) {
             {validId
               ? exists
                 ? `Replaces the existing ${trimmedId}`
-                : 'Letters, digits, _ or -'
-              : 'Use letters, digits, _ or - (max 64)'}
+                : 'Latin or Khmer letters, digits, _ or -'
+              : 'Latin or Khmer letters, digits, _ or - (no spaces, max 64)'}
           </span>
         </label>
         <label className="field field--grow">

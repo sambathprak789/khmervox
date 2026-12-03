@@ -138,3 +138,27 @@ def test_same_scene_several_speakers_one_folder(settings: Settings, engine: Fake
     # Each description got its own designed voice.
     ids = {s["id"] for s in c.get("/samples").json()["samples"]}
     assert {"auto_market", "auto_market_2", "voice_1"} <= ids
+
+
+def test_khmer_scene_speaker_output(settings: Settings, engine: FakeEngine) -> None:
+    c = make_client(settings, engine)
+    upload(c, "សុខា", tone_bytes(4), transcript="សួស្ដី")
+    body = json.dumps(
+        [{"scene": "ផ្សារ", "speaker": "សុខា", "scripts": [{"text": "សួស្ដី", "output": "ផ្សារ_០០០១.wav"}]}],
+        ensure_ascii=False,
+    )
+    job_id = c.post("/batch", content=body.encode("utf-8")).json()["job_id"]
+    job = wait_job(c, job_id)
+    assert job["scenes"][0]["scripts"][0]["status"] == "done"
+    assert (settings.output_dir / job_id / "ផ្សារ" / "ផ្សារ_០០០១.wav").is_file()
+    r = c.get(f"/files/{job_id}/ផ្សារ_០០០១.wav")
+    assert r.status_code == 200
+    assert "filename*=utf-8''" in r.headers["content-disposition"].lower()
+    zf = zipfile.ZipFile(io.BytesIO(c.get(f"/batch/{job_id}/zip").content))
+    assert "ផ្សារ/ផ្សារ_០០០១.wav" in zf.namelist()
+    info = zf.getinfo("ផ្សារ/ផ្សារ_០០០១.wav")
+    assert info.flag_bits & 0x800  # UTF-8 file name flag, so Windows/macOS show Khmer
+    manifest = json.loads(zf.read("manifest.json"))
+    assert manifest[0]["scene"] == "ផ្សារ" and manifest[0]["speaker"] == "សុខា"
+    assert c.post(f"/batch/{job_id}/item/ផ្សារ_០០០១.wav").status_code == 202
+    wait_job(c, job_id)

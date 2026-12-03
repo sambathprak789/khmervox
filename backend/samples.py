@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import json
 import os
-import re
 import secrets
 import shutil
 import subprocess
@@ -23,7 +22,9 @@ from typing import Literal
 
 import soundfile as sf
 
-SAMPLE_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")  # spec 5.4
+from .names import MAX_NAME_CHARS, NAME_RE, has_invisible, is_valid_name, nfc
+
+SAMPLE_ID_RE = NAME_RE  # spec 5.4: Latin or Khmer letters, digits, _ or -
 SAMPLE_RATE = 16000  # VoxCPM2 encodes reference audio at 16 kHz
 IDEAL_MIN_SEC = 3.0
 IDEAL_MAX_SEC = 30.0
@@ -54,9 +55,14 @@ class Sample:
 
 
 def check_sample_id(sample_id: str) -> str:
-    sample_id = (sample_id or "").strip()
-    if not SAMPLE_ID_RE.fullmatch(sample_id):
-        raise SampleError("Sample id must be 1–64 characters: letters, digits, _ or - (e.g. voice_1).")
+    sample_id = nfc((sample_id or "").strip())
+    if has_invisible(sample_id):
+        raise SampleError("Sample id contains an invisible character (e.g. a zero-width space): retype it.")
+    if not is_valid_name(sample_id):
+        raise SampleError(
+            f"Sample id must be 1–{MAX_NAME_CHARS} characters: Latin or Khmer letters, digits, _ or - "
+            "(no spaces; e.g. voice_1 or សុខា)."
+        )
     return sample_id
 
 
@@ -116,7 +122,8 @@ class SampleStore:
         return self.dir / f"{sample_id}.wav"
 
     def get(self, sample_id: str) -> Sample | None:
-        if not SAMPLE_ID_RE.fullmatch(sample_id):
+        sample_id = nfc(sample_id)
+        if not is_valid_name(sample_id):
             return None
         wav = self.wav_path(sample_id)
         if not wav.is_file():
@@ -144,7 +151,7 @@ class SampleStore:
         )
 
     def list(self) -> list[Sample]:
-        ids = sorted(p.stem for p in self.dir.glob("*.wav") if SAMPLE_ID_RE.fullmatch(p.stem))
+        ids = sorted(p.stem for p in self.dir.glob("*.wav") if is_valid_name(p.stem))
         return [s for s in (self.get(i) for i in ids) if s is not None]
 
     def save(

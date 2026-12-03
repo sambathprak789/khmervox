@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { listSamples } from '../api/client';
 import type { Sample } from '../api/types';
+import { hasInvisible, isValidName, nfc } from './names';
 
-/** Same rule as the backend (spec 5.4). */
-export const SAMPLE_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
-
+/** Same rule as the backend (spec 5.4): Latin or Khmer letters, digits, _ or -. */
 export function isValidSampleId(id: string): boolean {
-  return SAMPLE_ID_RE.test(id.trim());
+  const s = nfc(id.trim());
+  return !hasInvisible(s) && isValidName(s);
 }
 
 /** First free "voice_N" id. */

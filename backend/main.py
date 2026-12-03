@@ -11,6 +11,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 from typing import Annotated, Any
+from urllib.parse import quote
 
 import uvicorn
 from fastapi import FastAPI, File, Form, Request, UploadFile
@@ -23,6 +24,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from .auth import FailureLimiter, make_auth_middleware
 from .config import Settings
 from .jobs import JobError, JobRunner
+from .names import nfc
 from .samples import (
     SampleError,
     SampleStore,
@@ -139,11 +141,20 @@ def single_output_path(output_dir: Path, prefix: str) -> Path:
     return path
 
 
+def content_disposition(filename: str) -> str:
+    """attachment with an ASCII fallback name and the real (e.g. Khmer) name in RFC 5987 form.
+
+    Browsers use filename*; the plain filename is for old clients.
+    """
+    ascii_name = filename.encode("ascii", "replace").decode().replace("?", "_").replace('"', "_")
+    return f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{quote(filename, safe='')}"
+
+
 def wav_response(path: Path, duration: float | None) -> FileResponse:
-    headers = {"Cache-Control": "no-store"}
+    headers = {"Cache-Control": "no-store", "Content-Disposition": content_disposition(path.name)}
     if duration is not None:
         headers["X-Duration-Sec"] = str(duration)
-    return FileResponse(path, media_type="audio/wav", filename=path.name, headers=headers)
+    return FileResponse(path, media_type="audio/wav", headers=headers)
 
 
 def require_ready(engine: TTSEngine) -> None:
@@ -267,7 +278,7 @@ def create_app(settings: Settings, engine: TTSEngine) -> FastAPI:
     @app.post("/batch/{job_id}/item/{output}", status_code=202)
     def regenerate_item(job_id: str, output: str) -> dict[str, Any]:
         require_ready(engine)
-        return jobs.regenerate(job_id, output).to_json()
+        return jobs.regenerate(job_id, nfc(output)).to_json()
 
     @app.get("/files/{job_id}/{output}")
     def batch_file(job_id: str, output: str) -> FileResponse:
@@ -275,7 +286,7 @@ def create_app(settings: Settings, engine: TTSEngine) -> FastAPI:
         job = jobs.get(job_id)
         if job is None:
             raise ApiError(404, "Job not found. It may be from an earlier Colab run.")
-        found = job.find(output)
+        found = job.find(nfc(output))
         if found is None:
             raise ApiError(404, f"No script with output {output!r} in job {job_id}.")
         sp, sc = found
@@ -298,7 +309,7 @@ def create_app(settings: Settings, engine: TTSEngine) -> FastAPI:
             stream_zip(entries),
             media_type="application/zip",
             headers={
-                "Content-Disposition": f'attachment; filename="khmervox_{job_id}.zip"',
+                "Content-Disposition": content_disposition(f"khmervox_{job_id}.zip"),
                 "Cache-Control": "no-store",
             },
         )
