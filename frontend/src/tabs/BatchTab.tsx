@@ -17,6 +17,8 @@ import type { HealthState } from '../lib/useHealth';
 interface Props {
   health: HealthState;
   samples: SamplesState;
+  /** JSON sent from the "Script → JSON" tab; a new n means a new send. */
+  incoming?: { json: string; n: number } | null;
 }
 
 /** "2 scenes (3 entries), 5 scripts": a scene can have several entries, one per speaker. */
@@ -65,7 +67,7 @@ function ProblemList({ kind, items }: { kind: 'error' | 'warning'; items: string
   );
 }
 
-export function BatchTab({ health, samples }: Props) {
+export function BatchTab({ health, samples, incoming }: Props) {
   // The JSON (up to REMEMBER_MAX_BYTES) and whether it was validated survive a reload.
   const [text, setText] = useState(() => loadStored(KEY_JSON) ?? '');
   const [validated, setValidated] = useState<string | null>(() =>
@@ -171,6 +173,17 @@ export function BatchTab({ health, samples }: Props) {
     jobState.clearError();
     clearStored(KEY_PREFIX);
   };
+
+  // A batch sent from "Script → JSON": load it and check it at once.
+  const lastIncoming = useRef(0);
+  useEffect(() => {
+    if (!incoming || incoming.n === lastIncoming.current) return;
+    lastIncoming.current = incoming.n;
+    setText(incoming.json);
+    validate(incoming.json);
+    // validate is recreated each render; only a new send matters here.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [incoming]);
 
   const loadFile = async (file: File | undefined) => {
     setFileError(null);

@@ -1,6 +1,7 @@
 export const TABS = [
   { id: 'tts', label: 'Text → Speech' },
   { id: 'clone', label: 'Clone voice' },
+  { id: 'script', label: 'Script → JSON' },
   { id: 'batch', label: 'Batch JSON' },
 ] as const;
 

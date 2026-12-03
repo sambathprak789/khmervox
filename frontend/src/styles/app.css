@@ -821,3 +821,35 @@ a.btn {
   gap: 8px;
   font-size: 14px;
 }
+
+/* Script → JSON tab */
+.script-input {
+  font-family: var(--font-khmer);
+  line-height: 1.7;
+}
+
+.narrator-row {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.narrator-row .narrator-input {
+  width: 160px;
+  flex: none;
+}
+
+.voice-desc {
+  width: 100%;
+  min-width: 220px;
+}
+
+.voice-seed {
+  width: 110px;
+}
+
+.skipped ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}

@@ -61,6 +61,34 @@ Saved samples live in `/content/samples/<id>.wav` (+ `<id>.txt` transcript). Sav
 
 A reference in another language (e.g. Chinese) still copies the timbre, but the Khmer can take on that language's intonation. A Khmer reference sounds most natural. Tip: generate one long Khmer clip from the foreign reference, **Save as sample**, then clone from that Khmer clip.
 
+## Script → JSON
+
+Turns a screenplay into a batch, so you don't write the JSON by hand. Paste text like:
+
+```text
+ឈុតទី ៥៖ ក្រពើក្បត់គុណ
+ទីកន្លែង៖ មាត់ទន្លេ ពេលរសៀល
+រូបភាព៖ ក្រពើខាំជើងតាមាស។
+តាមាស (ស្រែក)៖ «អូយ! ឯងធ្វើអីហ្នឹង?»
+ក្រពើ (សើចក្នុងបំពង់ក)៖
+«ហឹ ហឹ ហឹ... ខ្ញុំឃ្លានណាស់ លោកពូ។»
+```
+
+- `ឈុតទី N៖ title` (or `Scene N: title`) starts a scene; its folder is `ឈុតទីN` (no space).
+  Text before the first heading is scene 1; a repeated heading joins the same scene.
+- `Name (direction)៖ «words»` is a line of dialogue. Only the words inside `« »` (or `“ ”`, `" "`)
+  are read; the words may start on the next line and run over several lines until `»`.
+  Directions in `( )`, also inside the words, are not read: they become `//` comments.
+  A name with a space becomes `_` (`ក្មេង ប្រុស` → `ក្មេង_ប្រុស`).
+- Labels such as `ទីកន្លែង`, `រូបភាព`, `សំឡេង` are not characters (the list can be edited).
+  With **Narrator** on, `រូបភាព` lines and lines without a speaker are read by `អ្នកនិទាន`.
+- Files are numbered in story order per scene: `s05_0001.wav`, `s05_0002.wav`, … (prefix editable),
+  so sorting by name plays the scene in order.
+- **Voices**: one row per character, used in every scene. A saved sample with the character's name
+  is cloned; otherwise its description designs the voice once and saves it as that sample.
+- **Open in Batch JSON →** puts the JSON in the Batch tab and validates it; or Copy / Download.
+  The screenplay, options and voices are kept in this browser.
+
 ## Batch JSON
 
 ### 1. Write the batch
