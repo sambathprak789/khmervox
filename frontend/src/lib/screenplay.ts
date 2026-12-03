@@ -178,6 +178,8 @@ export function parseScreenplay(
   const counters = new Map<string, number>();
   const speakers = new Set<string>();
   let current: ParsedScene | null = null;
+  /** Who spoke last: a later «…» paragraph with no name in front is theirs too. */
+  let lastSpeaker: string | null = null;
 
   const sceneFor = (num: number, title: string | null): ParsedScene => {
     const folder = `ឈុតទី${Array.from(String(num))
@@ -225,6 +227,20 @@ export function parseScreenplay(
   };
 
   const rows = input.replace(/\r\n?/g, '\n').split('\n');
+
+  /** Words from row i on, joined over the next lines until the quote closes. */
+  const collect = (start: string, i: number): [string, number] => {
+    let body = start;
+    let j = i;
+    while (openQuotes(body) > 0 && j + 1 < rows.length && rows[j + 1].trim()) {
+      j++;
+      body += ' ' + nfc(rows[j]).trim();
+    }
+    if (openQuotes(body) > 0) {
+      result.warnings.push(`Line ${i + 1}: the quote « is not closed with »`);
+    }
+    return [body, j];
+  };
   for (let i = 0; i < rows.length; i++) {
     const lineNo = i + 1;
     const raw = rows[i];
@@ -236,8 +252,20 @@ export function parseScreenplay(
     if (sm) {
       const num = readNumber(sm[1]) ?? 1;
       current = sceneFor(num, sm[2].trim() || null);
+      lastSpeaker = null;
       continue;
     }
+
+    // «…» with no name in front: another paragraph of the last speaker (a new file).
+    if (/^[«“"]/.test(line) && lastSpeaker !== null) {
+      const [body, j] = collect(line, i);
+      i = j;
+      const { text, directions } = spoken(body);
+      if (text) add(lastSpeaker, text, directions.length ? directions.join('; ') : null, lineNo);
+      else result.skipped.push({ lineNo, text: raw.trim(), reason: 'no words to read' });
+      continue;
+    }
+    lastSpeaker = null; // anything else ends the speaker's turn
 
     const lm = LABEL_RE.exec(line);
     if (lm) {
@@ -270,13 +298,7 @@ export function parseScreenplay(
           body = nfc(rows[j]).trim();
         }
       }
-      while (openQuotes(body) > 0 && j + 1 < rows.length && rows[j + 1].trim()) {
-        j++;
-        body += ' ' + nfc(rows[j]).trim();
-      }
-      if (openQuotes(body) > 0) {
-        result.warnings.push(`Line ${lineNo}: the quote « is not closed with »`);
-      }
+      [body, j] = collect(body, j);
       i = j;
 
       const id = speakerId(label);
@@ -294,6 +316,7 @@ export function parseScreenplay(
       }
       const all = [direction, ...directions].filter((d): d is string => !!d);
       add(id, text, all.length ? all.join('; ') : null, lineNo);
+      lastSpeaker = id;
       continue;
     }
 

@@ -80,6 +80,8 @@ Turns a screenplay into a batch, so you don't write the JSON by hand. Paste text
   are read; the words may start on the next line and run over several lines until `»`.
   Directions in `( )`, also inside the words, are not read: they become `//` comments.
   A name with a space becomes `_` (`ក្មេង ប្រុស` → `ក្មេង_ប្រុស`).
+- A `«…»` paragraph with no name in front belongs to the last speaker and becomes its own file
+  (a new turn starts after a scene heading, a label line or an action line).
 - Labels such as `ទីកន្លែង`, `រូបភាព`, `សំឡេង` are not characters (the list can be edited).
   With **Narrator** on, `រូបភាព` lines and lines without a speaker are read by `អ្នកនិទាន`.
 - Files are numbered in story order per scene: `s05_0001.wav`, `s05_0002.wav`, … (prefix editable),
