@@ -31,12 +31,14 @@ from .samples import (
     check_sample_id,
     clean_transcript,
     convert_to_reference_wav,
+    export_files,
+    import_zip,
     save_upload_to_temp,
 )
 from .tasks import Task, TaskStore
 from .tts_engine import MAX_SEED, GenerateRequest, TTSEngine, create_engine, design_text
 from .validation import validate_batch
-from .zipper import manifest_entries, stream_zip
+from .zipper import manifest_entries, stream_files, stream_zip
 
 log = logging.getLogger("khmervox")
 
@@ -82,6 +84,7 @@ class ApiError(Exception):
 
 
 MAX_DESCRIPTION_CHARS = 300  # spec 5.4
+MAX_SAMPLES_ZIP_MB = 200  # samples ZIP import
 
 
 class TtsBody(BaseModel):
@@ -355,6 +358,39 @@ def create_app(settings: Settings, engine: TTSEngine) -> FastAPI:
         sample = samples.save(body.id, task.path, transcript, source="generated")
         log.info("sample %s saved from %s", sample.id, task.path.name)
         return sample.to_json()
+
+    @app.get("/samples/export")
+    def export_samples() -> StreamingResponse:
+        """All saved samples as a ZIP, to keep them after Colab stops (import it again later)."""
+        files, extra = export_files(samples)
+        if not files:
+            raise ApiError(409, "No saved samples to export yet.")
+        name = f"khmervox_samples_{datetime.now().strftime('%Y%m%d-%H%M')}.zip"
+        log.info("samples exported: %d files", len(files))
+        return StreamingResponse(
+            stream_files(files, extra),
+            media_type="application/zip",
+            headers={"Content-Disposition": content_disposition(name), "Cache-Control": "no-store"},
+        )
+
+    @app.post("/samples/import")
+    def import_samples(
+        file: Annotated[UploadFile, File()],
+        replace: Annotated[bool, Form()] = False,
+    ) -> dict[str, Any]:
+        """Add samples from an exported ZIP. Existing ids are skipped unless ``replace``."""
+        raw = read_upload(file, MAX_SAMPLES_ZIP_MB)
+        try:
+            report = import_zip(samples, raw, replace)
+        finally:
+            raw.unlink(missing_ok=True)
+        log.info(
+            "samples imported: %d, skipped %d, failed %d",
+            len(report["imported"]),
+            len(report["skipped"]),
+            len(report["failed"]),
+        )
+        return report
 
     @app.post("/samples/copy", status_code=201)
     def copy_sample(body: SampleCopyBody) -> dict[str, Any]:

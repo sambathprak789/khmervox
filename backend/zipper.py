@@ -58,10 +58,11 @@ def manifest_entries(job: dict[str, Any], job_dir: Path) -> list[tuple[Path, str
     return out
 
 
-def stream_zip(entries: list[tuple[Path, str, dict[str, Any]]]) -> Iterator[bytes]:
+def stream_files(files: list[tuple[Path, str]], extra: dict[str, str]) -> Iterator[bytes]:
+    """Stream a ZIP of ``(file on disk, path in the ZIP)`` plus small text files (``extra``)."""
     pipe = _Pipe()
     with zipfile.ZipFile(pipe, "w", compression=zipfile.ZIP_STORED, allowZip64=True) as zf:  # type: ignore[arg-type]
-        for path, arcname, _ in entries:
+        for path, arcname in files:
             info = zipfile.ZipInfo.from_file(path, arcname)
             info.compress_type = zipfile.ZIP_STORED
             with path.open("rb") as src, zf.open(info, "w") as dst:
@@ -70,6 +71,15 @@ def stream_zip(entries: list[tuple[Path, str, dict[str, Any]]]) -> Iterator[byte
                     data = pipe.take()
                     if data:
                         yield data
-        manifest = [row for _, _, row in entries]  # one row per file (spec 5.4)
-        zf.writestr("manifest.json", json.dumps(manifest, ensure_ascii=False, indent=2))
+        for arcname, text in extra.items():
+            zf.writestr(arcname, text)
     yield pipe.take()
+
+
+def stream_zip(entries: list[tuple[Path, str, dict[str, Any]]]) -> Iterator[bytes]:
+    """A job's ZIP: the files plus manifest.json, one row per file (spec 5.4)."""
+    manifest = [row for _, _, row in entries]
+    yield from stream_files(
+        [(path, arcname) for path, arcname, _ in entries],
+        {"manifest.json": json.dumps(manifest, ensure_ascii=False, indent=2)},
+    )

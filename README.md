@@ -57,6 +57,8 @@ Type the text, then pick the reference voice: a **saved sample** (e.g. `voice_1`
 
 Saved samples live in `/content/samples/<id>.wav` (+ `<id>.txt` transcript). Saving the same id again replaces it. **🗑 Delete** removes a sample after a confirmation step; clips already generated from it are kept. A sample used by a running batch job cannot be deleted until the job ends.
 
+**Keep your samples between Colab sessions:** **⬇ Export samples** (Clone voice tab, or the Speakers panel in Batch) downloads every saved sample as `khmervox_samples_<date>.zip` (`<id>.wav`, `<id>.txt` transcript, `<id>.json`, and `samples.json`). In a new session, **⬆ Import samples…** and choose that ZIP (max 200 MB). Each file is checked again; the result says what was imported, skipped and failed. Ids that already exist are skipped unless you tick **Replace samples with the same id**. A ZIP of your own `<id>.wav` (+ `<id>.txt`) files works too, also inside one folder.
+
 A reference in another language (e.g. Chinese) still copies the timbre, but the Khmer can take on that language's intonation. A Khmer reference sounds most natural. Tip: generate one long Khmer clip from the foreign reference, **Save as sample**, then clone from that Khmer clip.
 
 ## Batch JSON
@@ -151,6 +153,7 @@ All endpoints need the session cookie. Errors are `{"error": "...", "details": [
 | `GET /samples` · `POST /samples` | list · upload (`id`, `audio`, `transcript?`) |
 | `POST /samples/from-task` | save a finished clip as a sample |
 | `POST /samples/copy` | `{from_id, to_id}`: copy a saved sample to another id |
+| `GET /samples/export` · `POST /samples/import` | all samples as a ZIP · add samples from a ZIP (`file`, `replace`) |
 | `GET /samples/{id}/audio` · `DELETE /samples/{id}` | play · delete |
 | `POST /batch` | batch JSON (JSONC) → `202 {job_id, warnings}` |
 | `GET /batch/current` · `GET /batch/{job_id}` | newest job · job status |

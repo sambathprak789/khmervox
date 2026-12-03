@@ -5,6 +5,7 @@ import { speakerRows, type SpeakerRow } from '../lib/speakerRows';
 import type { SamplesState } from '../lib/samples';
 import { formatDuration } from '../lib/text';
 import { DeleteSampleButton } from './DeleteSampleButton';
+import { SamplesBackup } from './SamplesBackup';
 import { SampleUploadForm } from './SampleUploadForm';
 import { UseSavedSampleForm } from './UseSavedSampleForm';
 
@@ -58,6 +59,7 @@ export function SpeakersPanel({ scenes, samples, maxUploadMb }: Props) {
         Every script of a scene is read by that scene's speaker. Upload a reference voice for each
         speaker id, or leave it to the description.
       </p>
+      <SamplesBackup samples={samples} />
       <div className="table-wrap">
         <table className="table">
           <thead>
