@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import example from '../../../examples/batch.example.jsonc?raw';
 import { zipUrl } from '../api/client';
 import { DEFAULT_LIMITS } from '../api/types';
+import { Conversation } from '../components/Conversation';
 import { ErrorBox } from '../components/ErrorBox';
 import { JobProgress } from '../components/JobProgress';
 import { ResultsTable } from '../components/ResultsTable';
@@ -113,6 +114,13 @@ export function BatchTab({ health, samples, incoming }: Props) {
     if (result === null) return [];
     return result.ok ? (result.scenes ?? []) : partialScenes(validated ?? '');
   }, [showJob, job, result, validated]);
+
+  // What the Conversation and Results show: the job, or the batch just validated.
+  const tableScenes = useMemo(
+    () =>
+      showJob && job ? fromJob(job) : result?.ok && result.scenes ? fromBatch(result.scenes) : [],
+    [showJob, job, result],
+  );
 
   const validate = (t: string) => {
     setValidated(t);
@@ -272,6 +280,8 @@ export function BatchTab({ health, samples, incoming }: Props) {
         )}
       </section>
 
+      <Conversation scenes={tableScenes} jobId={showJob && job ? job.job_id : undefined} />
+
       {panelScenes.length > 0 && (
         <SpeakersPanel scenes={panelScenes} samples={samples} maxUploadMb={limits.max_upload_mb} />
       )}
@@ -340,12 +350,12 @@ export function BatchTab({ health, samples, incoming }: Props) {
 
       {showJob && job ? (
         <ResultsTable
-          scenes={fromJob(job)}
+          scenes={tableScenes}
           jobId={job.job_id}
           onRegenerate={(o) => void jobState.regenerate(o)}
         />
       ) : (
-        result?.ok && result.scenes && <ResultsTable scenes={fromBatch(result.scenes)} />
+        tableScenes.length > 0 && <ResultsTable scenes={tableScenes} />
       )}
     </>
   );
