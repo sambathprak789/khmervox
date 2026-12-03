@@ -294,3 +294,37 @@ def test_sample_id_is_nfc_normalized(client: TestClient, settings: Settings) -> 
     upload(client, "ក\u17dd\u17d2ក", tone_bytes(4))
     assert (settings.samples_dir / "ក\u17d2\u17ddក.wav").is_file()
     assert client.get("/samples/ក\u17dd\u17d2ក/audio").status_code == 200
+
+
+# ----- use a saved sample under another id -----
+
+
+def test_copy_sample_for_a_speaker(client: TestClient, settings: Settings) -> None:
+    upload(client, "voice_1", tone_bytes(5), transcript=KHMER)
+    r = client.post("/samples/copy", json={"from_id": "voice_1", "to_id": "សុខា"})
+    assert r.status_code == 201, r.text
+    body = r.json()
+    assert body["id"] == "សុខា" and body["source"] == "copy"
+    assert body["transcript"] == KHMER
+    assert body["duration_sec"] == pytest.approx(5.0, abs=0.05)
+    assert (settings.samples_dir / "សុខា.wav").read_bytes() == (
+        settings.samples_dir / "voice_1.wav"
+    ).read_bytes()
+    # Independent copies: deleting one keeps the other.
+    assert client.delete("/samples/voice_1").status_code == 200
+    assert [s["id"] for s in client.get("/samples").json()["samples"]] == ["សុខា"]
+
+
+def test_copy_replaces_and_clears_transcript(client: TestClient) -> None:
+    upload(client, "voice_1", tone_bytes(4))
+    upload(client, "សុខា", tone_bytes(6), transcript="old")
+    body = client.post("/samples/copy", json={"from_id": "voice_1", "to_id": "សុខា"}).json()
+    assert body["transcript"] is None
+    assert body["duration_sec"] == pytest.approx(4.0, abs=0.05)
+
+
+def test_copy_errors(client: TestClient) -> None:
+    upload(client, "voice_1", tone_bytes(4))
+    assert client.post("/samples/copy", json={"from_id": "nope", "to_id": "x"}).status_code == 404
+    assert client.post("/samples/copy", json={"from_id": "voice_1", "to_id": "voice_1"}).status_code == 422
+    assert client.post("/samples/copy", json={"from_id": "voice_1", "to_id": "a b"}).status_code == 422

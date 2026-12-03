@@ -6,6 +6,7 @@ import type { SamplesState } from '../lib/samples';
 import { formatDuration } from '../lib/text';
 import { DeleteSampleButton } from './DeleteSampleButton';
 import { SampleUploadForm } from './SampleUploadForm';
+import { UseSavedSampleForm } from './UseSavedSampleForm';
 
 interface Props {
   scenes: BatchScene[];
@@ -16,7 +17,12 @@ interface Props {
 function StatusCell({ row }: { row: SpeakerRow }) {
   if (row.status === 'uploaded' && row.uploaded) {
     const s = row.uploaded;
-    const how = s.source === 'auto' ? '🎨 auto from description' : '✅ uploaded';
+    const how =
+      s.source === 'auto'
+        ? '🎨 auto from description'
+        : s.source === 'copy'
+          ? '✅ copied from a saved sample'
+          : '✅ uploaded';
     return (
       <span className="status-text status-text--done">
         {how} · {formatDuration(s.duration_sec)} ·{' '}
@@ -40,7 +46,9 @@ function StatusCell({ row }: { row: SpeakerRow }) {
 }
 
 export function SpeakersPanel({ scenes, samples, maxUploadMb }: Props) {
-  const [uploading, setUploading] = useState<string | null>(null);
+  // Which row has a form open: upload a file, or use a saved sample.
+  const [open, setOpen] = useState<{ id: string; kind: 'upload' | 'saved' } | null>(null);
+  const close = () => setOpen(null);
   const rows = speakerRows(scenes, samples.samples);
 
   return (
@@ -91,26 +99,45 @@ export function SpeakersPanel({ scenes, samples, maxUploadMb }: Props) {
                       src={`${sampleAudioUrl(row.id)}?v=${encodeURIComponent(row.uploaded.uploaded_at)}`}
                     />
                   )}
-                  {uploading === row.id && (
+                  {open?.id === row.id && open.kind === 'upload' && (
                     <SampleUploadForm
                       sampleId={row.id}
                       samples={samples}
                       maxUploadMb={maxUploadMb}
                       replacing={row.uploaded !== null}
-                      onDone={() => setUploading(null)}
-                      onCancel={() => setUploading(null)}
+                      onDone={close}
+                      onCancel={close}
+                    />
+                  )}
+                  {open?.id === row.id && open.kind === 'saved' && (
+                    <UseSavedSampleForm
+                      speakerId={row.id}
+                      samples={samples}
+                      replacing={row.uploaded !== null}
+                      onDone={close}
+                      onCancel={close}
                     />
                   )}
                 </td>
                 <td className="cell-actions">
-                  {uploading !== row.id && (
-                    <button
-                      type="button"
-                      className="btn btn--ghost"
-                      onClick={() => setUploading(row.id)}
-                    >
-                      {row.uploaded ? 'Replace' : 'Upload'}
-                    </button>
+                  {open?.id !== row.id && (
+                    <>
+                      <button
+                        type="button"
+                        className="btn btn--ghost"
+                        onClick={() => setOpen({ id: row.id, kind: 'upload' })}
+                      >
+                        {row.uploaded ? 'Replace' : 'Upload'}
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn--ghost"
+                        onClick={() => setOpen({ id: row.id, kind: 'saved' })}
+                        title="Give this speaker the voice of a saved sample with another name"
+                      >
+                        Use saved…
+                      </button>
+                    </>
                   )}
                   {row.uploaded && (
                     <DeleteSampleButton
