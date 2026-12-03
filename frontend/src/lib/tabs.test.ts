@@ -6,6 +6,7 @@ describe('tabFromHash', () => {
     expect(tabFromHash('#tts')).toBe('tts');
     expect(tabFromHash('#clone')).toBe('clone');
     expect(tabFromHash('#batch')).toBe('batch');
+    expect(tabFromHash('#script')).toBe('script');
   });
 
   it('ignores case and surrounding space', () => {

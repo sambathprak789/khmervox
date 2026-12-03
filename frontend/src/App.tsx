@@ -14,6 +14,7 @@ import { useSamples } from './lib/samples';
 import { useHealth } from './lib/useHealth';
 import { BatchTab } from './tabs/BatchTab';
 import { CloneTab } from './tabs/CloneTab';
+import { ScriptTab } from './tabs/ScriptTab';
 import { TtsTab } from './tabs/TtsTab';
 
 function useHashTab(): TabId {
@@ -54,6 +55,12 @@ export default function App() {
   const health = useHealth();
   const samples = useSamples(health.kind === 'ready');
   const [themeChoice, setThemeChoice] = useTheme();
+  // JSON sent from "Script → JSON" to the Batch tab; n changes on every send.
+  const [toBatch, setToBatch] = useState<{ json: string; n: number } | null>(null);
+  const sendToBatch = (json: string) => {
+    setToBatch((prev) => ({ json, n: (prev?.n ?? 0) + 1 }));
+    window.location.hash = '#batch';
+  };
 
   return (
     <>
@@ -67,8 +74,11 @@ export default function App() {
         <div role="tabpanel" hidden={tab !== 'clone'}>
           <CloneTab health={health} samples={samples} />
         </div>
+        <div role="tabpanel" hidden={tab !== 'script'}>
+          <ScriptTab health={health} samples={samples} onSendToBatch={sendToBatch} />
+        </div>
         <div role="tabpanel" hidden={tab !== 'batch'}>
-          <BatchTab health={health} samples={samples} />
+          <BatchTab health={health} samples={samples} incoming={toBatch} />
         </div>
       </main>
     </>
