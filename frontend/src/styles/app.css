@@ -853,3 +853,96 @@ a.btn {
   margin: 6px 0 0;
   padding-left: 18px;
 }
+
+/* Conversation (Batch JSON tab) */
+.conv--c0 {
+  --conv: var(--conv-0);
+}
+
+.conv--c1 {
+  --conv: var(--conv-1);
+}
+
+.conv--c2 {
+  --conv: var(--conv-2);
+}
+
+.conv--c3 {
+  --conv: var(--conv-3);
+}
+
+.conv--c4 {
+  --conv: var(--conv-4);
+}
+
+.conv--c5 {
+  --conv: var(--conv-5);
+}
+
+.conv--c6 {
+  --conv: var(--conv-6);
+}
+
+.conv--c7 {
+  --conv: var(--conv-7);
+}
+
+.conv-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 12px;
+}
+
+.conv-chip {
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--conv);
+  background: color-mix(in srgb, var(--conv) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--conv) 35%, transparent);
+}
+
+.conv-scene + .conv-scene {
+  margin-top: 14px;
+}
+
+.conv-scene summary {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  cursor: pointer;
+  margin-bottom: 6px;
+}
+
+.conv-scene summary h3 {
+  display: inline;
+  margin: 0;
+  font-size: 16px;
+}
+
+.conv-row td {
+  background: color-mix(in srgb, var(--conv) 6%, transparent);
+}
+
+.conv-row .conv-line {
+  border-left: 3px solid var(--conv);
+  line-height: 1.7;
+}
+
+.conv-name {
+  color: var(--conv);
+  font-weight: 700;
+}
+
+.conv-audio {
+  width: 1%;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.conv-audio audio {
+  height: 32px;
+  width: 240px;
+}

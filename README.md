@@ -127,6 +127,11 @@ Paste or **Upload .json**, then **Validate**. Every problem is listed at once, e
 
 The **Speakers** panel has one row per speaker id (a saved sample): ✅ uploaded, ⚠️ will use the description, or ❌ missing. Upload (with an optional transcript), replace, play or delete it there; the batch is checked again right away. **Use saved…** gives a speaker the voice of a saved sample with another name (e.g. `voice_1` for `សុខា`): the voice and its transcript are copied to the speaker's id, the original stays as it is, and the JSON does not change. An entry without `"speaker"` uses the id `auto_<scene>` (`auto_<scene>_2`, … for more entries of the same scene). Speakers are the same saved samples as in the Clone voice tab.
 
+**Conversation** (below the JSON) reads the valid batch as a dialogue: scene by scene, every
+speaker's lines merged in story order (output names sorted naturally, so `s05_0002` comes before
+`s05_0010`), shown as `Speaker: words` with one colour per speaker in every scene. Once a job runs,
+each finished line has a player, so you can listen to the scene in order.
+
 ### 3. Generate
 
 **Generate all** starts a job. Scripts run one at a time on the GPU, in JSON order (Text → Speech and Clone requests still go first). The page polls every 1.5 s and shows a progress bar, counts per scene, and each row's status (`pending → running → done / error`) and voice mode. Only one job runs at a time; **Cancel job** stops the scripts that have not started. **Generate** on a finished row makes it again. Reloading the page picks the job up again.

@@ -21,6 +21,16 @@
   --status-error: #dc2626;
   --status-warn: #d97706;
 
+  /* Conversation: one colour per speaker */
+  --conv-0: #4f46e5;
+  --conv-1: #0f766e;
+  --conv-2: #be123c;
+  --conv-3: #b45309;
+  --conv-4: #7c3aed;
+  --conv-5: #0369a1;
+  --conv-6: #15803d;
+  --conv-7: #a21caf;
+
   --radius: 8px;
   --radius-sm: 6px;
   --shadow: 0 1px 2px rgb(16 18 30 / 6%), 0 1px 3px rgb(16 18 30 / 8%);
@@ -54,6 +64,15 @@
   --status-done: #4ade80;
   --status-error: #f87171;
   --status-warn: #fbbf24;
+
+  --conv-0: #a5b4fc;
+  --conv-1: #5eead4;
+  --conv-2: #fda4af;
+  --conv-3: #fcd34d;
+  --conv-4: #c4b5fd;
+  --conv-5: #7dd3fc;
+  --conv-6: #86efac;
+  --conv-7: #f0abfc;
 
   --shadow: 0 1px 2px rgb(0 0 0 / 40%);
 }
