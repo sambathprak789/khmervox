@@ -14,10 +14,11 @@ import shutil
 import subprocess
 import tempfile
 import threading
+import zipfile
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Literal
 
 import soundfile as sf
@@ -31,6 +32,9 @@ IDEAL_MAX_SEC = 30.0
 MAX_TRANSCRIPT_CHARS = 1000
 
 SampleSource = Literal["upload", "generated", "auto", "copy"]
+SOURCES = ("upload", "generated", "auto", "copy")
+MAX_IMPORT_FILE_MB = 50  # per WAV inside an imported ZIP
+MAX_IMPORT_TOTAL_MB = 1000  # all files inside an imported ZIP, uncompressed
 
 
 class SampleError(Exception):
@@ -225,6 +229,98 @@ class SampleStore:
                 )
             for ext in (".wav", ".txt", ".json"):
                 (self.dir / f"{sample_id}{ext}").unlink(missing_ok=True)
+
+
+# ----- export / import as ZIP -----
+
+
+def export_files(store: SampleStore) -> tuple[list[tuple[Path, str]], dict[str, str]]:
+    """Files for the samples ZIP: <id>.wav, <id>.txt, <id>.json, plus samples.json."""
+    files: list[tuple[Path, str]] = []
+    listing = []
+    for sample in store.list():
+        for ext in (".wav", ".txt", ".json"):
+            path = store.dir / f"{sample.id}{ext}"
+            if path.is_file():
+                files.append((path, f"{sample.id}{ext}"))
+        listing.append(sample.to_json())
+    return files, {"samples.json": json.dumps(listing, ensure_ascii=False, indent=2)}
+
+
+def import_zip(store: SampleStore, zip_path: Path, replace: bool) -> dict[str, list]:
+    """Add the samples of a KhmerVox samples ZIP (or any ZIP of <id>.wav [+ <id>.txt]).
+
+    Files may sit in one folder inside the ZIP. Each WAV is converted again with ffmpeg,
+    so a broken file fails on its own. Existing ids are skipped unless ``replace``.
+    """
+    try:
+        zf = zipfile.ZipFile(zip_path)
+    except zipfile.BadZipFile as exc:
+        raise SampleError("This is not a ZIP file.") from exc
+    imported: list[str] = []
+    skipped: list[dict[str, str]] = []
+    failed: list[dict[str, str]] = []
+    with zf:
+        members: dict[str, dict[str, zipfile.ZipInfo]] = {}
+        total = 0
+        for info in zf.infolist():
+            if info.is_dir():
+                continue
+            parts = PurePosixPath(info.filename.replace("\\", "/")).parts
+            if not parts or ".." in parts or parts[0].startswith("/") or len(parts) > 2:
+                continue  # nothing outside, nothing deeper than one folder
+            name = parts[-1]
+            if name.startswith(".") or name == "samples.json":
+                continue
+            stem, dot, ext = name.rpartition(".")
+            if not dot or ext.lower() not in ("wav", "txt", "json"):
+                continue
+            total += info.file_size
+            members.setdefault(nfc(stem), {})[ext.lower()] = info
+        if total > MAX_IMPORT_TOTAL_MB * 1024 * 1024:
+            raise SampleError(f"The ZIP holds more than {MAX_IMPORT_TOTAL_MB} MB of files.", status=413)
+        if not any("wav" in m for m in members.values()):
+            raise SampleError("No .wav samples found in this ZIP.")
+
+        existing = {s.id for s in store.list()}
+        for stem in sorted(members):
+            files = members[stem]
+            if "wav" not in files:
+                continue
+            try:
+                sample_id = check_sample_id(stem)
+            except SampleError as exc:
+                failed.append({"id": stem, "reason": str(exc)})
+                continue
+            if sample_id in existing and not replace:
+                skipped.append({"id": sample_id, "reason": "already exists"})
+                continue
+            if files["wav"].file_size > MAX_IMPORT_FILE_MB * 1024 * 1024:
+                failed.append({"id": sample_id, "reason": f"larger than {MAX_IMPORT_FILE_MB} MB"})
+                continue
+            transcript = None
+            if "txt" in files:
+                transcript = zf.read(files["txt"]).decode("utf-8", "replace").strip() or None
+            source: SampleSource = "upload"
+            if "json" in files:
+                try:
+                    meta = json.loads(zf.read(files["json"]).decode("utf-8"))
+                    if meta.get("source") in SOURCES:
+                        source = meta["source"]
+                except (ValueError, AttributeError):
+                    pass
+            fd, tmp_name = tempfile.mkstemp(prefix="khmervox-import-", suffix=".wav")
+            tmp = Path(tmp_name)
+            try:
+                with os.fdopen(fd, "wb") as out, zf.open(files["wav"]) as src:
+                    shutil.copyfileobj(src, out)
+                store.save(sample_id, tmp, transcript, source=source)
+                imported.append(sample_id)
+            except SampleError as exc:
+                failed.append({"id": sample_id, "reason": str(exc)})
+            finally:
+                tmp.unlink(missing_ok=True)
+    return {"imported": imported, "skipped": skipped, "failed": failed}
 
 
 def save_upload_to_temp(chunks, max_bytes: int, suffix: str) -> Path:  # type: ignore[no-untyped-def]

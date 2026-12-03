@@ -799,3 +799,25 @@ a.btn {
 .actions__end {
   margin-left: auto;
 }
+
+/* ---------- Samples backup ---------- */
+
+.backup {
+  margin-top: 10px;
+}
+
+.backup__form {
+  max-width: 520px;
+}
+
+.backup__result ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}

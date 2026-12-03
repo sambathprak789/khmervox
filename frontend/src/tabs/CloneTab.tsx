@@ -4,6 +4,7 @@ import { DEFAULT_LIMITS, type TaskInfo } from '../api/types';
 import { AudioPlayer } from '../components/AudioPlayer';
 import { DeleteSampleButton } from '../components/DeleteSampleButton';
 import { ErrorBox } from '../components/ErrorBox';
+import { SamplesBackup } from '../components/SamplesBackup';
 import { SaveAsSample } from '../components/SaveAsSample';
 import type { SamplesState } from '../lib/samples';
 import { useStoredString } from '../lib/storage';
@@ -128,6 +129,7 @@ export function CloneTab({ health, samples }: Props) {
             Upload a file
           </label>
         </div>
+        <SamplesBackup samples={samples} />
 
         {source === 'saved' ? (
           samples.samples.length === 0 ? (

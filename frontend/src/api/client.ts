@@ -286,3 +286,19 @@ export function copySample(fromId: string, toId: string): Promise<Sample> {
     body: JSON.stringify({ from_id: fromId, to_id: toId }),
   });
 }
+
+export const SAMPLES_EXPORT_URL = '/samples/export';
+
+export interface ImportReport {
+  imported: string[];
+  skipped: { id: string; reason: string }[];
+  failed: { id: string; reason: string }[];
+}
+
+/** Add samples from an exported ZIP; existing ids are skipped unless ``replace``. */
+export function importSamples(file: File, replace: boolean): Promise<ImportReport> {
+  const form = new FormData();
+  form.append('file', file, file.name);
+  form.append('replace', replace ? 'true' : 'false');
+  return apiJson<ImportReport>('/samples/import', { method: 'POST', body: form });
+}
